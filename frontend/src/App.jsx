@@ -1,109 +1,135 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import Footer from './components/Footer.jsx'
+import Icon from './components/Icon.jsx'
 import Navbar from './components/Navbar.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import CreateGroupPage from './pages/CreateGroupPage.jsx'
+import JoinGroupPage from './pages/JoinGroupPage.jsx'
+import MyGroupsPage from './pages/MyGroupsPage.jsx'
+import WishlistPage from './pages/WishlistPage.jsx'
+import AssignmentsOrganizerPage from './pages/AssignmentsOrganizerPage.jsx'
+import MyAssignmentPage from './pages/MyAssignmentPage.jsx'
+import { AssignmentDemoProvider } from './contexts/AssignmentDemoContext.jsx'
 import './App.css'
 
 const steps = [
   {
     number: '01',
     icon: 'gift',
-    title: 'Create a Christmas group',
+    title: 'Create Your Group',
     description:
-      'Start a group for your friends, family, or coworkers and give your exchange a little holiday sparkle.',
+      'Start a Christmas exchange for your family, friends, or favorite work crew.',
   },
   {
     number: '02',
     icon: 'people',
-    title: 'Invite your friends',
+    title: 'Invite Your Friends',
     description:
-      'Bring everyone together in one place. Your whole crew can get ready for the big reveal.',
+      'Bring everyone into the celebration and get the festive plans underway.',
   },
   {
     number: '03',
     icon: 'sparkle',
-    title: 'Discover your Secret Santa',
+    title: 'Discover Your Secret Santa',
     description:
-      'When the time is right, find out who you are celebrating and make their season brighter.',
+      'Get ready for a lovely surprise and make someone feel extra special.',
+  },
+]
+
+const values = [
+  {
+    icon: 'heart',
+    title: 'Create unforgettable memories',
+    description: 'Make your holiday gathering a tradition people look forward to.',
+  },
+  {
+    icon: 'people',
+    title: 'Bring everyone together',
+    description: 'Celebrate with friends, family, or colleagues near and far.',
+  },
+  {
+    icon: 'gift',
+    title: 'Make gifting feel easier',
+    description: 'Spend less time coordinating and more time enjoying the season.',
   },
 ]
 
 const features = [
   {
-    icon: 'sparkle',
-    title: 'All the joy, less of the juggling',
+    icon: 'lock',
+    title: 'Private Secret Santa Assignments',
     description:
-      'Keep the details of your holiday exchange together, so you can focus on the fun.',
+      'A private assignment reveal is part of the planned exchange experience.',
+  },
+  {
+    icon: 'wishlist',
+    title: 'Personal Wishlists',
+    description:
+      'Planned wishlists will give your Secret Santa a thoughtful place to start.',
+  },
+  {
+    icon: 'budget',
+    title: 'Custom Gift Budgets',
+    description:
+      'Planned budget settings will help everyone know what to expect.',
   },
   {
     icon: 'people',
-    title: 'Made for your kind of gathering',
+    title: 'Easy Group Management',
     description:
-      'Bring family, friends, or teammates together for a celebration that feels like yours.',
+      'Planned group tools will keep guest lists and exchange details together.',
   },
   {
-    icon: 'heart',
-    title: 'A little magic for everyone',
+    icon: 'shuffle',
+    title: 'Fair Random Assignments',
     description:
-      'Make gift giving feel thoughtful and joyful, whether your group is big or small.',
+      'A fair random draw is planned to help every guest find a recipient.',
+  },
+  {
+    icon: 'shield',
+    title: 'Secure User Accounts',
+    description:
+      'Account security is planned. Login and registration are not active yet.',
   },
 ]
 
-function Icon({ name, className = '' }) {
-  const paths = {
-    gift: (
-      <>
-        <rect x="3" y="9" width="18" height="12" rx="2" />
-        <path d="M12 9v12M3 13h18M12 9H7.5a2.5 2.5 0 1 1 2.5-2.5V9Zm0 0h4.5a2.5 2.5 0 1 0-2.5-2.5V9Z" />
-      </>
-    ),
-    people: (
-      <>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="10" cy="7" r="4" />
-        <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </>
-    ),
-    sparkle: (
-      <>
-        <path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" />
-        <path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14ZM5 2l.8 2.2L8 5l-2.2.8L5 8l-.8-2.2L2 5l2.2-.8L5 2Z" />
-      </>
-    ),
-    heart: (
-      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
-    ),
-    arrow: <path d="M5 12h14m-7-7 7 7-7 7" />,
-    snowflake: (
-      <>
-        <path d="M12 2v20M4.93 6l14.14 12M4.93 18 19.07 6" />
-        <path d="m8 4 4 2 4-2M8 20l4-2 4 2M3 10l4 2-1 4M21 10l-4 2 1 4" />
-      </>
-    ),
-  }
+const snowflakes = Array.from({ length: 18 }, (_, index) => index)
 
+function Snowfall() {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {paths[name]}
-    </svg>
+    <div className="snowfall" aria-hidden="true">
+      {snowflakes.map((flake) => (
+        <span
+          className="snowflake"
+          key={flake}
+          style={{
+            '--flake-x': `${(flake * 37) % 100}%`,
+            '--flake-duration': `${10 + (flake % 8)}s`,
+            '--flake-delay': `${(flake % 9) * -1.15}s`,
+            '--flake-size': `${3 + (flake % 4)}px`,
+          }}
+        />
+      ))}
+    </div>
   )
 }
 
-function ChristmasIllustration() {
+function HolidayIllustration() {
   return (
     <div className="holiday-art" aria-hidden="true">
-      <div className="art-snow art-snow-one" />
-      <div className="art-snow art-snow-two" />
-      <div className="art-snow art-snow-three" />
-      <div className="art-orbit" />
+      <div className="art-halo" />
+      <div className="holiday-lights">
+        <i /><i /><i /><i /><i /><i /><i />
+      </div>
+      <div className="floating-ornament ornament-one" />
+      <div className="floating-ornament ornament-two" />
+      <div className="floating-gift">
+        <span />
+        <i />
+      </div>
       <svg className="holiday-scene" viewBox="0 0 520 470" fill="none">
         <path d="M45 391h430" stroke="#E8DDC6" strokeWidth="2" />
         <path d="M98 392V177l113-91 113 91v215" fill="#FFF9EC" />
@@ -126,7 +152,7 @@ function ChristmasIllustration() {
         <circle cx="387" cy="355" r="4" fill="#F7EEE0" />
         <circle cx="415" cy="370" r="4" fill="#E9BD69" />
         <circle cx="402" cy="328" r="4" fill="#F7EEE0" />
-        <path d="M180 321h63v57h-63z" fill="#B93735" />
+        <path d="M180 321h63v57h-63z" fill="#8E2F3B" />
         <path d="M207 321h10v57h-10z" fill="#E9BD69" />
         <path d="M180 337h63v9h-63z" fill="#E9BD69" />
         <path d="M211 321c-20-2-22-21-9-21 7 0 10 9 10 21Zm2 0c20-2 22-21 9-21-7 0-10 9-10 21Z" fill="#E9BD69" />
@@ -139,7 +165,7 @@ function ChristmasIllustration() {
         <circle cx="211" cy="166" r="5" fill="#EAC16E" />
         <circle cx="176" cy="135" r="5" fill="#EAC16E" />
         <circle cx="246" cy="135" r="5" fill="#EAC16E" />
-        <path d="M354 190c9-13 9-27 0-40-9 13-9 27 0 40Z" fill="#B93735" />
+        <path d="M354 190c9-13 9-27 0-40-9 13-9 27 0 40Z" fill="#8E2F3B" />
         <path d="M354 190c-14-6-26-3-35 9 15 3 27 0 35-9Z" fill="#438466" />
         <path d="M354 190c14-6 26-3 35 9-15 3-27 0-35-9Z" fill="#438466" />
         <circle cx="354" cy="191" r="5" fill="#EAC16E" />
@@ -150,41 +176,70 @@ function ChristmasIllustration() {
         <path d="M440 247v14m-7-7h14m-12-5 10 10m0-10-10 10" stroke="#E9BD69" strokeWidth="2" strokeLinecap="round" />
         <path d="M152 405c15-9 30-9 45 0m93 0c15-9 30-9 45 0" stroke="#D6C7AB" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      <div className="art-note">
-        <span className="art-note-star">✦</span>
-        <span>Make it a little more magical</span>
+      <div className="art-caption">
+        <span className="caption-star">✦</span>
+        <span>A little wonder, wrapped with love</span>
       </div>
     </div>
   )
 }
 
-function App() {
-  const [activeNav, setActiveNav] = useState(false)
+function HomePage() {
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const revealElements = document.querySelectorAll('[data-reveal]')
+
+    if (!('IntersectionObserver' in window)) {
+      revealElements.forEach((element) => element.classList.add('is-visible'))
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -24px 0px' },
+    )
+
+    revealElements.forEach((element) => observer.observe(element))
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <>
       <Navbar
-        menuOpen={activeNav}
-        onMenuToggle={() => setActiveNav((isOpen) => !isOpen)}
-        onNavigate={() => setActiveNav(false)}
+        menuOpen={menuOpen}
+        onMenuToggle={() => setMenuOpen((isOpen) => !isOpen)}
+        onNavigate={() => setMenuOpen(false)}
       />
       <main>
         <section className="hero-section" id="home">
+          <Snowfall />
           <div className="hero-inner page-shell">
             <div className="hero-copy">
-              <p className="eyebrow"><Icon name="snowflake" /> A little more wonder this Christmas</p>
-              <h1>Make Christmas More Magical with <em>Secret Santa</em></h1>
+              <p className="eyebrow">
+                <Icon name="snowflake" /> A little more wonder this Christmas
+              </p>
+              <h1>
+                Make Christmas More Magical with <em>Secret Santa</em>
+              </h1>
               <p className="hero-subtitle">
                 Bring your favorite people together for a gift exchange full of
-                joy, good surprises, and memories worth keeping.
+                joy, surprises, and unforgettable memories.
               </p>
               <div className="hero-actions">
-                <a className="button button-gold" href="#how-it-works">
+                <Link className="button button-gold" to="/create-group">
                   Create Your Group <Icon name="arrow" />
-                </a>
-                <a className="button button-outline" href="#how-it-works">
+                </Link>
+                <Link className="button button-outline" to="/join-group">
                   Join a Group
-                </a>
+                </Link>
               </div>
               <div className="hero-reassurance">
                 <div className="mini-ornaments" aria-hidden="true">
@@ -193,42 +248,55 @@ function App() {
                 <p>A sweeter, simpler way to celebrate together</p>
               </div>
             </div>
-            <ChristmasIllustration />
+            <HolidayIllustration />
           </div>
           <div className="hero-bottom-curve" />
         </section>
 
-        <section className="intro-section section-pad" id="about">
-          <div className="page-shell intro-inner">
-            <p className="eyebrow eyebrow-green">The season is better together</p>
-            <h2>Make room for the <span>good stuff.</span></h2>
-            <p className="section-lead">
-              Secret Santa, Sorted is a welcoming place to bring your holiday
-              exchange together. Gather your people, share the excitement, and
-              make a little room for Christmas magic.
-            </p>
-            <div className="intro-decoration" aria-hidden="true"><span>✦</span><i /><span>✦</span></div>
+        <section className="values-section" id="about">
+          <div className="page-shell">
+            <div className="section-heading" data-reveal>
+              <p className="eyebrow eyebrow-green">The season is better together</p>
+              <h2>Make room for the <span>good stuff.</span></h2>
+              <p className="section-lead">
+                A thoughtful gift exchange is about more than what is under the
+                tree. It is a reason to bring your favorite people closer.
+              </p>
+            </div>
+            <div className="values-grid">
+              {values.map((value, index) => (
+                <article className="value-card" data-reveal key={value.title}>
+                  <span className={`value-icon value-icon-${index + 1}`}>
+                    <Icon name={value.icon} />
+                  </span>
+                  <h3>{value.title}</h3>
+                  <p>{value.description}</p>
+                  <span className="value-ornament" aria-hidden="true">✦</span>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
         <section className="steps-section section-pad" id="how-it-works">
           <div className="page-shell">
-            <div className="section-heading">
+            <div className="section-heading" data-reveal>
               <p className="eyebrow eyebrow-green">Three little steps</p>
               <h2>Good things are <span>in the making.</span></h2>
               <p className="section-lead">
-                A lovely holiday exchange starts with the people you love.
+                Your next holiday tradition starts with a few simple steps.
               </p>
             </div>
             <div className="steps-grid">
               {steps.map((step) => (
-                <article className="step-card" key={step.number}>
+                <article className="step-card" data-reveal key={step.number}>
                   <div className="step-card-top">
                     <span className="step-number">{step.number}</span>
                     <span className="step-icon"><Icon name={step.icon} /></span>
                   </div>
                   <h3>{step.title}</h3>
                   <p>{step.description}</p>
+                  <span className="step-bottom-line" />
                 </article>
               ))}
             </div>
@@ -236,49 +304,106 @@ function App() {
         </section>
 
         <section className="features-section section-pad">
-          <div className="page-shell features-layout">
-            <div className="features-intro">
-              <p className="eyebrow eyebrow-green">A more joyful tradition</p>
-              <h2>Thoughtful gifting, <span>made simple.</span></h2>
-              <p>
-                The best part of the holidays is sharing them. We are setting
-                the scene for a stress-free way to celebrate your favorite
-                people.
+          <div className="page-shell">
+            <div className="section-heading" data-reveal>
+              <p className="eyebrow eyebrow-green">Thoughtfully imagined</p>
+              <h2>All the little details, <span>made merry.</span></h2>
+              <p className="section-lead">
+                A first look at features planned for Secret Santa, Sorted.
+                These tools are not active yet.
               </p>
-              <a className="text-link" href="#coming-soon">
-                A little more about us <Icon name="arrow" />
-              </a>
             </div>
             <div className="features-grid">
-              {features.map((feature) => (
-                <article className="feature-card" key={feature.title}>
-                  <span className="feature-icon"><Icon name={feature.icon} /></span>
+              {features.map((feature, index) => (
+                <article className="feature-card" data-reveal key={feature.title}>
+                  <span className={`feature-icon feature-icon-${index + 1}`}>
+                    <Icon name={feature.icon} />
+                  </span>
                   <h3>{feature.title}</h3>
                   <p>{feature.description}</p>
+                  <span className="feature-card-sparkle" aria-hidden="true">✧</span>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="coming-soon-section" id="coming-soon">
-          <div className="page-shell coming-soon-card">
-            <div className="coming-soon-sparkles" aria-hidden="true">✦ &nbsp; ✧ &nbsp; ✦</div>
-            <p className="eyebrow">The magic is on its way</p>
-            <h2>Ready to make spirits bright?</h2>
+        <section className="preview-section section-pad" aria-labelledby="preview-title">
+          <div className="page-shell preview-layout">
+            <div className="preview-copy" data-reveal>
+              <p className="eyebrow eyebrow-green">A peek at the magic</p>
+              <h2 id="preview-title">The best part is the <span>surprise.</span></h2>
+              <p>
+                One day, a little festive reveal will let you discover who you
+                are celebrating. Here is a sample of how that moment could feel.
+              </p>
+              <span className="preview-disclaimer">
+                <Icon name="sparkle" /> This is a sample preview only
+              </span>
+            </div>
+            <div className="assignment-card" data-reveal>
+              <div className="assignment-card-top">
+                <span className="sample-label"><i /> SAMPLE PREVIEW</span>
+                <span className="assignment-seal"><Icon name="sparkle" /></span>
+              </div>
+              <p className="assignment-overline">Your Secret Santa Assignment</p>
+              <div className="assignment-rule"><span>✦</span></div>
+              <p className="assignment-prompt">You are gifting to...</p>
+              <div className="recipient-avatar" aria-hidden="true">
+                <span>J</span>
+                <i className="avatar-sparkle">✦</i>
+              </div>
+              <h3>Jamie Parker</h3>
+              <p className="assignment-note">A fictional recipient for this sample card</p>
+              <div className="assignment-gift">
+                <span className="gift-illustration"><Icon name="gift" /></span>
+                <span>Something lovely is on its way</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="cta-section" id="coming-soon">
+          <div className="cta-snowflake cta-snowflake-left" aria-hidden="true"><Icon name="snowflake" /></div>
+          <div className="cta-snowflake cta-snowflake-right" aria-hidden="true"><Icon name="snowflake" /></div>
+          <div className="page-shell cta-inner" data-reveal>
+            <p className="eyebrow">A little more magic is on its way</p>
+            <h2>Ready to Make Someone's Christmas Special?</h2>
             <p>
-              We are putting the finishing touches on the exchange experience.
-              Group creation, joining, login, and registration are not
-              available yet. For now, explore how it all comes together.
+              Group setup and invitation-code lookup have frontend-only previews.
+              Saving groups, sending invitations, membership, login, and registration
+              are not connected.
             </p>
-            <a className="button button-gold" href="#how-it-works">
-              See How It Works <Icon name="arrow" />
-            </a>
+            <Link className="button button-gold" to="/create-group">
+              Create Your Group <Icon name="arrow" />
+            </Link>
           </div>
         </section>
       </main>
       <Footer />
     </>
+  )
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AssignmentDemoProvider>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/create-group" element={<CreateGroupPage />} />
+          <Route path="/join-group" element={<JoinGroupPage />} />
+          <Route path="/my-groups" element={<MyGroupsPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/assignments" element={<AssignmentsOrganizerPage />} />
+          <Route path="/assignment" element={<MyAssignmentPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AssignmentDemoProvider>
+    </BrowserRouter>
   )
 }
 

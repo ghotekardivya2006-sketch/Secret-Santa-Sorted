@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import './Footer.css'
 
 function Footer() {
@@ -15,8 +16,8 @@ function Footer() {
           <a href="#home">Home</a>
           <a href="#about">About</a>
           <a href="#how-it-works">How It Works</a>
-          <a href="#coming-soon">Login</a>
-          <a href="#coming-soon">Register</a>
+          <Link to="/login">Login</Link>
+          <Link to="/register">Register</Link>
         </div>
         <div className="footer-holly" aria-hidden="true">
           <span>✦</span><i /><span>✧</span><i /><span>✦</span>

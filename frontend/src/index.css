@@ -75,3 +75,10 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (max-width: 320px) {
+  html,
+  body {
+    min-width: 0;
+  }
+}

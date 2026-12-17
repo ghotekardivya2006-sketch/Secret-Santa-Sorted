@@ -1,6 +1,9 @@
 .site-footer {
   color: rgba(255, 253, 247, 0.76);
-  background: #103c2f;
+  border-top: 2px solid rgba(218, 183, 111, 0.72);
+  background:
+    radial-gradient(ellipse at 87% 0, rgba(142, 47, 59, 0.2), transparent 33%),
+    #103c2f;
 }
 
 .footer-main {

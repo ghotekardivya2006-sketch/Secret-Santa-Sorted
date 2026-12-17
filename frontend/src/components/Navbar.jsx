@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import './Navbar.css'
 
 function Navbar({ menuOpen, onMenuToggle, onNavigate }) {
@@ -56,8 +57,8 @@ function Navbar({ menuOpen, onMenuToggle, onNavigate }) {
             ))}
           </div>
           <div className="nav-account-links">
-            <a className="nav-login" href="#coming-soon" onClick={() => navigate('Login')}>Login</a>
-            <a className="nav-register" href="#coming-soon" onClick={() => navigate('Register')}>Register</a>
+            <Link className="nav-login" to="/login" onClick={() => navigate('Login')}>Login</Link>
+            <Link className="nav-register" to="/register" onClick={() => navigate('Register')}>Register</Link>
           </div>
         </div>
       </nav>

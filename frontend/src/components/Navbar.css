@@ -28,8 +28,8 @@
   height: 39px;
   display: grid;
   place-items: center;
-  color: #b63b3b;
-  border: 1px solid #e6decb;
+  color: #8e2f3b;
+  border: 1px solid #e5d8bf;
   border-radius: 50%;
   background: #f7f3e8;
 }
@@ -111,9 +111,9 @@
   align-items: center;
   padding: 0 16px;
   color: #fffdf8;
-  border: 1px solid #174b38;
+  border: 1px solid #8e2f3b;
   border-radius: 4px;
-  background: #174b38;
+  background: #8e2f3b;
   font-size: 11px;
   font-weight: 700;
   text-decoration: none;
@@ -121,8 +121,8 @@
 }
 
 .nav-register:hover {
-  border-color: #b33b38;
-  background: #b33b38;
+  border-color: #a7424d;
+  background: #a7424d;
 }
 
 .menu-toggle {
