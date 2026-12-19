@@ -5,16 +5,21 @@ import AuthLayout from '../components/auth/AuthLayout.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 import Icon from '../components/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
+import { getPostLoginDestination } from '../auth/redirect.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login } = useAuth()
+  const { login, configurationError } = useAuth()
   const [form, setForm] = useState({ email: '', password: '', remember: false })
   const [errors, setErrors] = useState({})
-  const [status, setStatus] = useState(null)
+  const [status, setStatus] = useState(() => (
+    location.state?.verified
+      ? { type: 'success', message: 'Email verified. You can now sign in.' }
+      : null
+  ))
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleChange(event) {
@@ -54,6 +59,11 @@ function LoginPage() {
       return
     }
 
+    if (configurationError) {
+      setStatus({ type: 'error', message: configurationError })
+      return
+    }
+
     setIsSubmitting(true)
     try {
       await login({
@@ -61,7 +71,7 @@ function LoginPage() {
         password: form.password,
         remember: form.remember,
       })
-      const destination = location.state?.from?.pathname || '/dashboard'
+      const destination = getPostLoginDestination(location)
       navigate(destination, { replace: true })
     } catch (error) {
       setStatus({
@@ -77,7 +87,7 @@ function LoginPage() {
     event.preventDefault()
     setStatus({
       type: 'info',
-      message: 'Password recovery is not available yet because authentication is not connected.',
+      message: 'Password recovery is not available in this frontend yet.',
     })
   }
 
@@ -133,6 +143,11 @@ function LoginPage() {
             Forgot password?
           </a>
         </div>
+        {configurationError && (
+          <p className="auth-form-message auth-form-message-error" role="alert">
+            {configurationError}
+          </p>
+        )}
         {status && (
           <p
             className={`auth-form-message auth-form-message-${status.type}`}
@@ -142,7 +157,7 @@ function LoginPage() {
             {status.message}
           </p>
         )}
-        <button className="auth-submit" type="submit" disabled={isSubmitting}>
+        <button className="auth-submit" type="submit" disabled={isSubmitting || Boolean(configurationError)}>
           {isSubmitting ? 'Signing in…' : 'Log in'} <Icon name="arrow" />
         </button>
       </form>

@@ -103,7 +103,7 @@ function AuthLayout({
             </p>
             <div className="auth-demo-note">
               <Icon name="lock" />
-              <p>Frontend preview only. No account is created and no sign-in occurs.</p>
+              <p>Authentication is handled by Amazon Cognito. Your credentials are never stored in this frontend.</p>
             </div>
           </section>
         </main>

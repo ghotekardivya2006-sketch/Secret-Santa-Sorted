@@ -6,6 +6,7 @@ import {
   requestApi,
 } from '../src/api/apiClient.js'
 import {
+  AuthenticationConfigurationError,
   createCognitoAuthService,
   normalizeCognitoError,
 } from '../src/auth/cognitoAuth.js'
@@ -122,4 +123,50 @@ test('Cognito auth service signs in and returns a user from session attributes',
   assert.equal(result.user.sub, 'sub-1')
   assert.equal(result.user.email, 'guest@example.test')
   assert.equal(result.user.name, 'Holiday Guest')
+})
+
+test('Cognito auth service exposes a clear configuration error', async () => {
+  const service = createCognitoAuthService({
+    authFactory: async () => {
+      throw new AuthenticationConfigurationError(
+        'Cognito is not configured. Set VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID.',
+      )
+    },
+  })
+
+  await assert.rejects(
+    service.login({
+      email: 'guest@example.test',
+      password: 'Password1!',
+    }),
+    (error) =>
+      error instanceof AuthenticationConfigurationError &&
+      error.message.includes('Cognito is not configured'),
+  )
+})
+
+test('Cognito auth service updates the authenticated display name', async () => {
+  const fakeAuth = {
+    updateUserAttributes: async () => {},
+    getCurrentUser: async () => ({ username: 'guest@example.test', userId: 'sub-1' }),
+    fetchAuthSession: async () => ({
+      tokens: {
+        accessToken: { toString: () => 'access-token' },
+        idToken: { payload: { sub: 'sub-1', email: 'guest@example.test' } },
+      },
+    }),
+    fetchUserAttributes: async () => ({
+      email: 'guest@example.test',
+      name: 'Updated Guest',
+    }),
+    dispose: () => {},
+  }
+  const service = createCognitoAuthService({
+    authFactory: async () => fakeAuth,
+    storageModeGetter: () => 'local',
+  })
+
+  const user = await service.updateProfile({ name: 'Updated Guest' })
+  assert.equal(user.name, 'Updated Guest')
+  assert.equal(user.email, 'guest@example.test')
 })

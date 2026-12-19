@@ -4,112 +4,12 @@ import DashboardSidebar from '../components/dashboard/DashboardSidebar.jsx'
 import Icon from '../components/Icon.jsx'
 import WishlistGiftCard from '../components/wishlist/WishlistGiftCard.jsx'
 import WishlistGiftForm from '../components/wishlist/WishlistGiftForm.jsx'
+import {
+  persistWishlist,
+  readSavedWishlist,
+} from '../utils/wishlistStorage.js'
 import './Dashboard.css'
 import './WishlistPage.css'
-
-const initialGifts = [
-  {
-    id: 'gift-scarf',
-    name: 'A cozy knit scarf',
-    description: 'Soft, warm, and in a forest green or a classic plaid.',
-    category: 'Clothing & accessories',
-    price: 32,
-    imageUrl: '',
-    productUrl: '',
-    favorite: true,
-    tone: 'pine',
-  },
-  {
-    id: 'gift-book',
-    name: 'A favorite new book',
-    description: 'A beautifully written novel for slow winter evenings.',
-    category: 'Books & stationery',
-    price: 22,
-    imageUrl: '',
-    productUrl: '',
-    favorite: false,
-    tone: 'berry',
-  },
-  {
-    id: 'gift-cocoa',
-    name: 'Hot cocoa set',
-    description: 'A little cocoa, marshmallows, and a festive mug for sharing.',
-    category: 'Food & drink',
-    price: 18.5,
-    imageUrl: '',
-    productUrl: '',
-    favorite: true,
-    tone: 'gold',
-  },
-]
-
-const WISHLIST_STORAGE_KEY = 'secret-santa-sorted:wishlist:v1'
-const wishlistTones = new Set(['pine', 'berry', 'gold'])
-
-function normalizeStoredGift(gift) {
-  if (
-    !gift ||
-    typeof gift.id !== 'string' ||
-    !gift.id.trim() ||
-    typeof gift.name !== 'string' ||
-    !gift.name.trim()
-  ) {
-    return null
-  }
-
-  const price = Number(gift.price)
-  if (!Number.isFinite(price) || price <= 0) return null
-
-  return {
-    id: gift.id.trim(),
-    name: gift.name.trim(),
-    description: typeof gift.description === 'string' ? gift.description : '',
-    category: typeof gift.category === 'string' && gift.category.trim()
-      ? gift.category
-      : 'Other',
-    price,
-    imageUrl: typeof gift.imageUrl === 'string' ? gift.imageUrl : '',
-    productUrl: typeof gift.productUrl === 'string' ? gift.productUrl : '',
-    favorite: gift.favorite === true,
-    tone: wishlistTones.has(gift.tone) ? gift.tone : 'pine',
-  }
-}
-
-function readSavedWishlist() {
-  try {
-    const savedValue = window.localStorage.getItem(WISHLIST_STORAGE_KEY)
-    if (savedValue === null) return { gifts: initialGifts, message: '' }
-
-    const parsedValue = JSON.parse(savedValue)
-    if (!Array.isArray(parsedValue)) {
-      return {
-        gifts: initialGifts,
-        message: 'Saved wishlist data could not be read. Sample gifts are shown; the saved value has not been replaced.',
-      }
-    }
-
-    const ids = new Set()
-    const gifts = parsedValue
-      .map(normalizeStoredGift)
-      .filter((gift) => {
-        if (!gift || ids.has(gift.id)) return false
-        ids.add(gift.id)
-        return true
-      })
-
-    return {
-      gifts,
-      message: gifts.length === parsedValue.length
-        ? ''
-        : 'Some saved wishlist entries were invalid and were skipped. The saved value has not been replaced.',
-    }
-  } catch {
-    return {
-      gifts: initialGifts,
-      message: 'Browser storage could not be read. Sample gifts are shown; changes may not persist.',
-    }
-  }
-}
 
 function createGiftId(existingGifts, counter) {
   let id
@@ -149,9 +49,9 @@ function WishlistPage() {
   const [storageMessage, setStorageMessage] = useState(savedWishlist.message)
   const nextGiftId = useRef(1)
 
-  function persistWishlist(nextGifts) {
+  function saveWishlist(nextGifts) {
     try {
-      window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(nextGifts))
+      persistWishlist(nextGifts)
       setStorageMessage('')
     } catch {
       setStorageMessage('Wishlist changes could not be saved in browser storage. They will be lost when this page closes.')
@@ -197,7 +97,7 @@ function WishlistPage() {
       setGifts((current) => current.map((gift) => (
         gift.id === formGift.id ? { ...gift, ...values } : gift
       )))
-      persistWishlist(updatedGifts)
+      saveWishlist(updatedGifts)
       setActiveCategory('All')
       setNotice(`${values.name} updated in your browser wishlist.`)
     } else {
@@ -208,7 +108,7 @@ function WishlistPage() {
         tone: ['pine', 'berry', 'gold'][gifts.length % 3],
       }
       setGifts((current) => [newGift, ...current])
-      persistWishlist([newGift, ...gifts])
+      saveWishlist([newGift, ...gifts])
       setNotice(`${values.name} added to your browser wishlist.`)
       setActiveCategory('All')
     }
@@ -221,7 +121,7 @@ function WishlistPage() {
     if (!deletedGift) return
 
     setGifts((current) => current.filter((gift) => gift.id !== giftId))
-    persistWishlist(gifts.filter((gift) => gift.id !== giftId))
+    saveWishlist(gifts.filter((gift) => gift.id !== giftId))
     if (activeCategory === deletedGift.category) setActiveCategory('All')
     setNotice(`${deletedGift.name} removed from your browser wishlist.`)
   }
@@ -235,7 +135,7 @@ function WishlistPage() {
         gift.id === id ? { ...gift, favorite: !gift.favorite } : gift
       )),
     )
-    persistWishlist(updatedGifts)
+    saveWishlist(updatedGifts)
   }
 
   function handleSidebarSelect(item) {

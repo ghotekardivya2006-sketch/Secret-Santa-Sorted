@@ -67,6 +67,7 @@ async function createAuth(storageMode = getStorage()) {
 }
 
 function normalizeCognitoError(error) {
+  if (error instanceof AuthenticationConfigurationError) return error
   const code = error?.code || error?.name || 'AUTHENTICATION_FAILED'
   const messages = {
     UsernameExistsException: 'An account already exists for this email address.',
@@ -206,6 +207,24 @@ export function createCognitoAuthService({
     } finally {
       auth.dispose?.()
     }
+
+  }
+
+  async function updateProfile({ name }) {
+    const auth = await authFactory(getStorage(storageModeGetter()))
+    try {
+      await auth.updateUserAttributes({
+        userAttributes: { name },
+      })
+      const authUser = await auth.getCurrentUser()
+      const session = await auth.fetchAuthSession()
+      const attributes = await auth.fetchUserAttributes()
+      return sessionToUser(authUser, attributes, session)
+    } catch (error) {
+      throw normalizeCognitoError(error)
+    } finally {
+      auth.dispose?.()
+    }
   }
 
   async function logout() {
@@ -226,6 +245,7 @@ export function createCognitoAuthService({
     login,
     restoreSession,
     getAccessToken,
+    updateProfile,
     logout,
   }
 }

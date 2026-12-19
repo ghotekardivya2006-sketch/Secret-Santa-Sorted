@@ -10,7 +10,12 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function RegisterPage() {
   const navigate = useNavigate()
-  const { register, confirmEmail, resendConfirmationCode } = useAuth()
+  const {
+    register,
+    confirmEmail,
+    resendConfirmationCode,
+    configurationError,
+  } = useAuth()
   const [form, setForm] = useState({
     fullName: '',
     email: '',
@@ -51,8 +56,13 @@ function RegisterPage() {
 
     if (!form.password) {
       nextErrors.password = 'Create a password.'
-    } else if (form.password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.'
+    } else if (
+      form.password.length < 8
+      || !/[a-z]/.test(form.password)
+      || !/[A-Z]/.test(form.password)
+      || !/\d/.test(form.password)
+    ) {
+      nextErrors.password = 'Use at least 8 characters with uppercase, lowercase, and a number.'
     }
 
     if (!form.confirmPassword) {
@@ -68,6 +78,11 @@ function RegisterPage() {
         type: 'error',
         message: 'Please correct the highlighted fields and try again.',
       })
+      return
+    }
+
+    if (configurationError) {
+      setStatus({ type: 'error', message: configurationError })
       return
     }
 
@@ -152,12 +167,22 @@ function RegisterPage() {
             autoComplete="one-time-code"
             placeholder="Enter the code from your email"
           />
+          {configurationError && (
+            <p className="auth-form-message auth-form-message-error" role="alert">
+              {configurationError}
+            </p>
+          )}
+          {configurationError && (
+            <p className="auth-form-message auth-form-message-error" role="alert">
+              {configurationError}
+            </p>
+          )}
           {status && (
             <p className={`auth-form-message auth-form-message-${status.type}`} role="status">
               {status.message}
             </p>
           )}
-          <button className="auth-submit" type="submit" disabled={isSubmitting}>
+          <button className="auth-submit" type="submit" disabled={isSubmitting || Boolean(configurationError)}>
             {isSubmitting ? 'Verifying…' : 'Verify Email'} <Icon name="arrow" />
           </button>
           <button
@@ -219,7 +244,7 @@ function RegisterPage() {
             {status.message}
           </p>
         )}
-        <button className="auth-submit" type="submit" disabled={isSubmitting}>
+        <button className="auth-submit" type="submit" disabled={isSubmitting || Boolean(configurationError)}>
           {isSubmitting ? 'Creating account…' : 'Create Account'} <Icon name="arrow" />
         </button>
       </form>

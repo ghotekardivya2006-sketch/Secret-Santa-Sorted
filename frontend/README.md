@@ -23,13 +23,29 @@ VITE_COGNITO_CLIENT_ID=example-client-id
 
 `VITE_API_BASE_URL` must include the deployed API Gateway stage. The Cognito values are public identifiers from the SAM stack outputs, not AWS credentials. Do not commit `.env` or `.env.local`.
 
-## Login and registration preview
+## Authentication
 
 Visit `/login` or `/register`. Registration creates a Cognito account and requires email verification. Login restores a Cognito session, refreshes access tokens when needed, and signs out through the dashboard sidebar. Private routes redirect unauthenticated users to `/login`.
 
-## Dashboard preview
+The Navbar shows Login, Register, and Wishlist while signed out. It shows Dashboard, Wishlist, My Groups, Budget Planner, Gift Finder, Profile, and Logout while signed in.
+
+## Dashboard
 
 Visit `/dashboard` after signing in. Dashboard statistics and the latest groups come from the authenticated backend APIs. Wishlist preview ideas remain local demo content.
+
+## Budget Planner
+
+The protected Budget Planner route is `/budget`. `/budget-planner` remains as a compatibility route. Logged-out users are redirected to `/login` with `/budget` preserved as the original destination; successful login returns them to `/budget`. Authenticated users open the planner directly.
+
+## About and How It Works pages
+
+Visit `/about` for the platform story, problem, features, mission, and purpose. Visit `/how-it-works` for the seven-step beginner-friendly process. The homepage Navbar, Footer, and homepage introduction cards link to both pages with React Router routes.
+
+## Profile
+
+Visit `/profile` after signing in to view the authenticated Cognito profile details and log out.
+
+The Profile page can edit the Cognito `name` attribute and save it through the authenticated session. Email is shown from Cognito and is not editable in this frontend.
 
 ## Create Group preview
 
@@ -45,7 +61,7 @@ Visit `/my-groups` or choose **My Groups** from the dashboard sidebar. The page 
 
 ## Wishlist preview
 
-Visit `/wishlist` or choose **My Wishlist** from the dashboard sidebar. The page starts with sample gift ideas unless this browser already has saved wishlist data. Add, edit, delete, favorite, and category-filter actions are saved to this browser's localStorage and remain after refresh. Gift names and positive prices are validated; optional image and product URLs must use `http://` or `https://`. localStorage is browser-level demo storage only, not a database or account sync. Invalid saved data is handled with a warning and is not overwritten until a wishlist change is made.
+Visit `/wishlist` from the homepage Navbar without signing in, or choose **My Wishlist** from the authenticated dashboard sidebar. The page starts with sample gift ideas unless this browser already has saved wishlist data. Add, edit, delete, favorite, and category-filter actions are saved to this browser's localStorage and remain after refresh. Gift names and positive prices are validated; optional image and product URLs must use `http://` or `https://`. localStorage is browser-level demo storage only, not a database or account sync. Invalid saved data is handled with a warning and is not overwritten until a wishlist change is made.
 
 ## Smart Christmas Budget Planner
 
@@ -53,7 +69,7 @@ Visit `/budget-planner` or choose **Budget Planner** from the dashboard sidebar.
 
 ## Smart Gift Finder
 
-Visit `/gift-finder` or choose **Gift Finder** from the dashboard sidebar. Enter recipient interests, choose an INR budget (₹100, ₹300, ₹500, or a custom amount), and filter by category, handmade ideas, or Eco-friendly mode. Recommendations come from a small local rule-based catalog; they are illustrative price estimates, not live product listings or AI-generated recommendations. No data is sent to a service.
+Visit `/gift-finder` from the Navbar, homepage feature card, or dashboard sidebar. The page contains 60 clearly labelled sample gifts across 12 categories. Search by name, recipient, category, and minimum/maximum INR price; sort low-to-high or high-to-low; view details; add to Wishlist; select, associate, change, remove, clear, and review selected gifts. Selecting a gift immediately saves it in browser localStorage, displays "Gift selected successfully!", highlights the card, and adds it to My Selected Gifts with a running total. Selections persist after refresh and do not alter existing Wishlist data. This is illustrative sample catalogue data—not live shopping inventory or a purchase integration.
 
 ## Secret Santa assignment preview
 

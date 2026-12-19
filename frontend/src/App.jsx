@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Footer from './components/Footer.jsx'
 import Icon from './components/Icon.jsx'
 import Navbar from './components/Navbar.jsx'
@@ -14,89 +14,67 @@ import BudgetPlannerPage from './pages/BudgetPlannerPage.jsx'
 import GiftFinderPage from './pages/GiftFinderPage.jsx'
 import AssignmentsOrganizerPage from './pages/AssignmentsOrganizerPage.jsx'
 import MyAssignmentPage from './pages/MyAssignmentPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
+import AboutPage from './pages/AboutPage.jsx'
+import HowItWorksPage from './pages/HowItWorksPage.jsx'
 import { AuthProvider } from './auth/AuthProvider.jsx'
 import { ProtectedRoute } from './auth/ProtectedRoute.jsx'
 import { AssignmentDemoProvider } from './contexts/AssignmentDemoContext.jsx'
+import {
+  protectedRouteDefinitions,
+  publicRouteDefinitions,
+} from './routes/routeConfig.js'
 import './App.css'
-
-const steps = [
-  {
-    number: '01',
-    icon: 'gift',
-    title: 'Create Your Group',
-    description:
-      'Start a Christmas exchange for your family, friends, or favorite work crew.',
-  },
-  {
-    number: '02',
-    icon: 'people',
-    title: 'Invite Your Friends',
-    description:
-      'Bring everyone into the celebration and get the festive plans underway.',
-  },
-  {
-    number: '03',
-    icon: 'sparkle',
-    title: 'Discover Your Secret Santa',
-    description:
-      'Get ready for a lovely surprise and make someone feel extra special.',
-  },
-]
-
-const values = [
-  {
-    icon: 'heart',
-    title: 'Create unforgettable memories',
-    description: 'Make your holiday gathering a tradition people look forward to.',
-  },
-  {
-    icon: 'people',
-    title: 'Bring everyone together',
-    description: 'Celebrate with friends, family, or colleagues near and far.',
-  },
-  {
-    icon: 'gift',
-    title: 'Make gifting feel easier',
-    description: 'Spend less time coordinating and more time enjoying the season.',
-  },
-]
 
 const features = [
   {
     icon: 'lock',
     title: 'Private Secret Santa Assignments',
     description:
-      'A private assignment reveal is part of the planned exchange experience.',
+      'Participants can privately discover the recipient assigned to them.',
+    to: '/assignment',
   },
   {
     icon: 'wishlist',
     title: 'Personal Wishlists',
     description:
-      'Planned wishlists will give your Secret Santa a thoughtful place to start.',
+      'Wishlists give your Secret Santa a thoughtful place to start.',
+    to: '/wishlist',
   },
   {
     icon: 'budget',
     title: 'Custom Gift Budgets',
     description:
-      'Planned budget settings will help everyone know what to expect.',
+      'Gift budgets help everyone know what to expect.',
+    to: '/budget',
   },
   {
     icon: 'people',
     title: 'Easy Group Management',
     description:
-      'Planned group tools will keep guest lists and exchange details together.',
+      'Group tools keep guest lists and exchange details together.',
+    to: '/my-groups',
   },
   {
     icon: 'shuffle',
     title: 'Fair Random Assignments',
     description:
-      'A fair random draw is planned to help every guest find a recipient.',
+      'A fair random draw helps every guest find a recipient.',
+    to: '/assignments',
   },
   {
     icon: 'shield',
     title: 'Secure User Accounts',
     description:
-      'Account security is planned. Login and registration are not active yet.',
+      'Cognito authentication protects private account features.',
+    to: '/login',
+  },
+  {
+    icon: 'leaf',
+    title: 'Smart Gift Finder',
+    description:
+      'Search a large sample catalogue by name, category, recipient and budget.',
+    to: '/gift-finder',
   },
 ]
 
@@ -189,7 +167,20 @@ function HolidayIllustration() {
 }
 
 function HomePage() {
+  const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!location.hash) return undefined
+    const sectionId = decodeURIComponent(location.hash.slice(1))
+    const frameId = window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+    })
+    return () => window.cancelAnimationFrame(frameId)
+  }, [location.hash])
 
   useEffect(() => {
     const revealElements = document.querySelectorAll('[data-reveal]')
@@ -244,6 +235,9 @@ function HomePage() {
                 <Link className="button button-outline" to="/join-group">
                   Join a Group
                 </Link>
+                <a className="button button-plain" href="#features">
+                  Explore Features
+                </a>
               </div>
               <div className="hero-reassurance">
                 <div className="mini-ornaments" aria-hidden="true">
@@ -257,76 +251,55 @@ function HomePage() {
           <div className="hero-bottom-curve" />
         </section>
 
-        <section className="values-section" id="about">
+        <section className="homepage-intro-section" aria-labelledby="homepage-intro-title">
           <div className="page-shell">
-            <div className="section-heading" data-reveal>
-              <p className="eyebrow eyebrow-green">The season is better together</p>
-              <h2>Make room for the <span>good stuff.</span></h2>
-              <p className="section-lead">
-                A thoughtful gift exchange is about more than what is under the
-                tree. It is a reason to bring your favorite people closer.
-              </p>
+            <div className="homepage-intro-heading" data-reveal>
+              <p className="eyebrow eyebrow-green">A simpler way to celebrate together</p>
+              <h2 id="homepage-intro-title">Start with a little <span>clarity.</span></h2>
+              <p>Learn why Secret Santa, Sorted exists, or see the complete process before creating your first group.</p>
             </div>
-            <div className="values-grid">
-              {values.map((value, index) => (
-                <article className="value-card" data-reveal key={value.title}>
-                  <span className={`value-icon value-icon-${index + 1}`}>
-                    <Icon name={value.icon} />
-                  </span>
-                  <h3>{value.title}</h3>
-                  <p>{value.description}</p>
-                  <span className="value-ornament" aria-hidden="true">✦</span>
-                </article>
-              ))}
+            <div className="homepage-intro-grid">
+              <article className="homepage-intro-card" data-reveal>
+                <span className="homepage-intro-icon"><Icon name="heart" /></span>
+                <p className="homepage-intro-kicker">ABOUT SECRET SANTA, SORTED</p>
+                <h3>Made for thoughtful celebrations</h3>
+                <p>Discover the problem we solve, the features we offer, and the mission behind every festive detail.</p>
+                <Link className="homepage-intro-button" to="/about">
+                  Learn About Us <Icon name="arrow" />
+                </Link>
+              </article>
+              <article className="homepage-intro-card" data-reveal>
+                <span className="homepage-intro-icon homepage-intro-icon-gold"><Icon name="sparkle" /></span>
+                <p className="homepage-intro-kicker">THE COMPLETE PROCESS</p>
+                <h3>Seven simple steps to the surprise</h3>
+                <p>From registration and wishlists to private assignments and gift preparation, see exactly what happens next.</p>
+                <Link className="homepage-intro-button" to="/how-it-works">
+                  See How It Works <Icon name="arrow" />
+                </Link>
+              </article>
             </div>
           </div>
         </section>
 
-        <section className="steps-section section-pad" id="how-it-works">
-          <div className="page-shell">
-            <div className="section-heading" data-reveal>
-              <p className="eyebrow eyebrow-green">Three little steps</p>
-              <h2>Good things are <span>in the making.</span></h2>
-              <p className="section-lead">
-                Your next holiday tradition starts with a few simple steps.
-              </p>
-            </div>
-            <div className="steps-grid">
-              {steps.map((step) => (
-                <article className="step-card" data-reveal key={step.number}>
-                  <div className="step-card-top">
-                    <span className="step-number">{step.number}</span>
-                    <span className="step-icon"><Icon name={step.icon} /></span>
-                  </div>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
-                  <span className="step-bottom-line" />
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="features-section section-pad">
+        <section className="features-section section-pad" id="features">
           <div className="page-shell">
             <div className="section-heading" data-reveal>
               <p className="eyebrow eyebrow-green">Thoughtfully imagined</p>
               <h2>All the little details, <span>made merry.</span></h2>
               <p className="section-lead">
-                A first look at features planned for Secret Santa, Sorted.
-                These tools are not active yet.
+                Explore the tools available for planning, gifting, and celebrating together.
               </p>
             </div>
             <div className="features-grid">
               {features.map((feature, index) => (
-                <article className="feature-card" data-reveal key={feature.title}>
+                <Link className="feature-card" data-reveal to={feature.to} key={feature.title}>
                   <span className={`feature-icon feature-icon-${index + 1}`}>
                     <Icon name={feature.icon} />
                   </span>
                   <h3>{feature.title}</h3>
                   <p>{feature.description}</p>
                   <span className="feature-card-sparkle" aria-hidden="true">✧</span>
-                </article>
+                </Link>
               ))}
             </div>
           </div>
@@ -374,9 +347,8 @@ function HomePage() {
             <p className="eyebrow">A little more magic is on its way</p>
             <h2>Ready to Make Someone's Christmas Special?</h2>
             <p>
-              Group setup and invitation-code lookup have frontend-only previews.
-              Saving groups, sending invitations, membership, login, and registration
-              are not connected.
+              Create a group, invite your favorite people, plan a wishlist,
+              and prepare a thoughtful Secret Santa surprise.
             </p>
             <Link className="button button-gold" to="/create-group">
               Create Your Group <Icon name="arrow" />
@@ -390,24 +362,46 @@ function HomePage() {
 }
 
 function App() {
+  const routeElements = {
+    home: <HomePage />,
+    login: <LoginPage />,
+    register: <RegisterPage />,
+    wishlist: <WishlistPage />,
+    about: <AboutPage />,
+    'how-it-works': <HowItWorksPage />,
+    dashboard: <DashboardPage />,
+    'create-group': <CreateGroupPage />,
+    'join-group': <JoinGroupPage />,
+    groups: <MyGroupsPage />,
+    'my-groups': <MyGroupsPage />,
+    budget: <BudgetPlannerPage />,
+    'budget-planner': <BudgetPlannerPage />,
+    'gift-finder': <GiftFinderPage />,
+    assignments: <AssignmentsOrganizerPage />,
+    assignment: <MyAssignmentPage />,
+    profile: <ProfilePage />,
+  }
+
   return (
     <BrowserRouter>
       <AuthProvider>
         <AssignmentDemoProvider>
           <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+            {publicRouteDefinitions.map((route) => (
+              <Route
+                key={route.key}
+                path={route.path}
+                element={routeElements[route.key]}
+              />
+            ))}
             <Route element={<ProtectedRoute />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/create-group" element={<CreateGroupPage />} />
-              <Route path="/join-group" element={<JoinGroupPage />} />
-              <Route path="/my-groups" element={<MyGroupsPage />} />
-              <Route path="/wishlist" element={<WishlistPage />} />
-              <Route path="/budget-planner" element={<BudgetPlannerPage />} />
-              <Route path="/gift-finder" element={<GiftFinderPage />} />
-              <Route path="/assignments" element={<AssignmentsOrganizerPage />} />
-              <Route path="/assignment" element={<MyAssignmentPage />} />
+              {protectedRouteDefinitions.map((route) => (
+                <Route
+                  key={route.key}
+                  path={route.path}
+                  element={routeElements[route.key]}
+                />
+              ))}
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

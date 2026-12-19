@@ -1,24 +1,30 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth.js'
+import {
+  homepageSectionLinks,
+  loggedInNavbarItems,
+  loggedOutNavbarItems,
+} from '../routes/navigationConfig.js'
 import './Navbar.css'
 
 function Navbar({ menuOpen, onMenuToggle, onNavigate }) {
-  const [active, setActive] = useState('Home')
-  const links = [
-    { label: 'Home', href: '#home' },
-    { label: 'About', href: '#about' },
-    { label: 'How It Works', href: '#how-it-works' },
-  ]
+  const navigate = useNavigate()
+  const { isAuthenticated, logout } = useAuth()
 
-  function navigate(label) {
-    setActive(label)
+  function handleNavigate() {
     onNavigate()
+  }
+
+  async function handleLogout() {
+    await logout()
+    handleNavigate()
+    navigate('/login', { replace: true })
   }
 
   return (
     <header className="site-header">
       <nav className="navbar page-shell" aria-label="Main navigation">
-        <a className="brand" href="#home" onClick={() => navigate('Home')} aria-label="Secret Santa, Sorted home">
+        <Link className="brand" to="/" onClick={handleNavigate} aria-label="Secret Santa, Sorted home">
           <span className="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 42 42" fill="none">
               <path d="M8 16h26v19H8z" fill="currentColor" />
@@ -28,7 +34,7 @@ function Navbar({ menuOpen, onMenuToggle, onNavigate }) {
             </svg>
           </span>
           <span className="brand-name">Secret Santa<span>, Sorted</span></span>
-        </a>
+        </Link>
 
         <button
           className={`menu-toggle${menuOpen ? ' is-open' : ''}`}
@@ -45,20 +51,42 @@ function Navbar({ menuOpen, onMenuToggle, onNavigate }) {
 
         <div className={`nav-content${menuOpen ? ' nav-content-open' : ''}`} id="primary-links">
           <div className="nav-links">
-            {links.map((link) => (
-              <a
-                className={active === link.label ? 'nav-link active' : 'nav-link'}
-                href={link.href}
+            {homepageSectionLinks.map((link) => (
+              <NavLink
+                className={({ isActive }) =>
+                  isActive ? 'nav-link active' : 'nav-link'
+                }
+                to={link.to}
+                end={link.end}
                 key={link.label}
-                onClick={() => navigate(link.label)}
+                onClick={handleNavigate}
               >
                 {link.label}
-              </a>
+              </NavLink>
             ))}
           </div>
           <div className="nav-account-links">
-            <Link className="nav-login" to="/login" onClick={() => navigate('Login')}>Login</Link>
-            <Link className="nav-register" to="/register" onClick={() => navigate('Register')}>Register</Link>
+            {(isAuthenticated ? loggedInNavbarItems : loggedOutNavbarItems).map((item) => (
+              item.kind === 'logout' ? (
+                <button
+                  className="nav-logout"
+                  type="button"
+                  key={item.label}
+                  onClick={handleLogout}
+                >
+                  {item.label}
+                </button>
+              ) : (
+                <Link
+                  className={item.label === 'Register' ? 'nav-register' : 'nav-login'}
+                  to={item.to}
+                  key={item.label}
+                  onClick={handleNavigate}
+                >
+                  {item.label}
+                </Link>
+              )
+            ))}
           </div>
         </div>
       </nav>

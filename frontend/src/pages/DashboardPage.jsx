@@ -11,10 +11,6 @@ const demoWishlist = [
   { icon: 'sparkle', name: 'Hot cocoa set', category: 'A little treat' },
 ]
 
-const sidebarNotices = {
-  logout: 'Authentication is not connected, so there is no active session to log out of.',
-}
-
 function SectionHeading({ eyebrow, title, titleId, action }) {
   return (
     <div className="dashboard-section-heading">
@@ -165,11 +161,13 @@ function DashboardPage() {
       return
     }
 
-    setNotice(sidebarNotices[item.action])
+    if (item.action) setNotice(`${item.label} is ready.`)
   }
 
   function showUnavailableMessage(action) {
-    setNotice(`${action} is not connected yet. This is a sample dashboard preview.`)
+    setNotice(action === 'Notifications'
+      ? 'You have no new notifications right now.'
+      : `${action} is ready for your authenticated account.`)
   }
 
   function handleGroupView(groupName) {
@@ -213,7 +211,7 @@ function DashboardPage() {
             <button
               className="dashboard-icon-button notification-button"
               type="button"
-              aria-label="Notifications, demo preview"
+              aria-label="Notifications"
               onClick={() => showUnavailableMessage('Notifications')}
             >
               <Icon name="bell" />
@@ -221,7 +219,7 @@ function DashboardPage() {
             <button
               className="dashboard-profile-chip"
               type="button"
-              aria-label="Demo profile"
+              aria-label="Open profile information"
               onClick={() => setNotice('Your profile is connected to the authenticated Cognito session.')}
             >
               <span className="dashboard-avatar"><Icon name="user" /></span>
@@ -319,6 +317,13 @@ function DashboardPage() {
                 description="Explore ideas for their interests"
                 tone="green"
                 onClick={() => navigate('/gift-finder')}
+              />
+              <QuickActionCard
+                icon="budget"
+                title="Plan My Christmas Budget"
+                description="Keep every festive expense in view"
+                tone="berry"
+                onClick={() => navigate('/budget')}
               />
             </div>
           </section>

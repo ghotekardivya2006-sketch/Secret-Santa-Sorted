@@ -178,11 +178,11 @@ function GroupDialog({ dialog, onClose, onConfirmLeave, onEdit, onSaveUpdate }) 
             <p className="dialog-group-description">{group.description}</p>
             <div className="dialog-group-meta">
               <span><Icon name="user" /> Created by {group.creator}</span>
-              <span><Icon name="people" /> {group.participants} sample participants</span>
+              <span><Icon name="people" /> {group.participants} participants</span>
               <span><Icon name="budget" /> {group.minimumBudget} – {group.maximumBudget}</span>
               <span><Icon name="calendar" /> {group.date}</span>
             </div>
-            <p className="dialog-demo-note">Group details loaded from the backend.</p>
+            <p className="dialog-demo-note">Group details loaded for your authenticated account.</p>
             <div className="dialog-actions">
               <button className="dialog-secondary-button" type="button" onClick={onClose}>Done</button>
               {group.relationship === 'created' && group.status === 'upcoming' && (
