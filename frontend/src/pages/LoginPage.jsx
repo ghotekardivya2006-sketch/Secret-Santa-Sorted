@@ -1,15 +1,21 @@
 import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import AuthField from '../components/auth/AuthField.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
   const [form, setForm] = useState({ email: '', password: '', remember: false })
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleChange(event) {
     const { name, type, checked, value } = event.target
@@ -21,7 +27,7 @@ function LoginPage() {
     setStatus(null)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
     const email = form.email.trim()
@@ -48,11 +54,23 @@ function LoginPage() {
       return
     }
 
-    setStatus({
-      type: 'success',
-      message:
-        'Your details pass validation. Sign-in is not connected yet, so you have not been logged in.',
-    })
+    setIsSubmitting(true)
+    try {
+      await login({
+        email,
+        password: form.password,
+        remember: form.remember,
+      })
+      const destination = location.state?.from?.pathname || '/dashboard'
+      navigate(destination, { replace: true })
+    } catch (error) {
+      setStatus({
+        type: 'error',
+        message: error.message || 'Sign-in failed. Please try again.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   function handleForgotPassword(event) {
@@ -124,8 +142,8 @@ function LoginPage() {
             {status.message}
           </p>
         )}
-        <button className="auth-submit" type="submit">
-          Log in <Icon name="arrow" />
+        <button className="auth-submit" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Signing in…' : 'Log in'} <Icon name="arrow" />
         </button>
       </form>
     </AuthLayout>

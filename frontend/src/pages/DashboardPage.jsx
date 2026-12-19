@@ -2,24 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import './Dashboard.css'
-
-const demoGroups = [
-  {
-    name: 'Evergreen Exchange',
-    participants: 8,
-    budget: '$25',
-    date: 'December 20, 2026',
-    tone: 'pine',
-  },
-  {
-    name: 'Winter Cabin Crew',
-    participants: 6,
-    budget: '$30',
-    date: 'December 22, 2026',
-    tone: 'berry',
-  },
-]
 
 const demoWishlist = [
   { icon: 'gift', name: 'A cozy knit scarf', category: 'Something warm' },
@@ -61,7 +45,6 @@ function GroupCard({ group, onView }) {
     <article className={`dashboard-group-card group-card-${group.tone}`}>
       <div className="group-card-head">
         <span className="group-card-icon"><Icon name="gift" /></span>
-        <span className="demo-tag">DEMO DATA</span>
       </div>
       <h3>{group.name}</h3>
       <div className="group-card-details">
@@ -88,9 +71,56 @@ function GroupCard({ group, onView }) {
 function DashboardPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { apiRequest, user, logout } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeItem, setActiveItem] = useState('dashboard')
   const [notice, setNotice] = useState('')
+  const [stats, setStats] = useState(null)
+  const [groups, setGroups] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function loadDashboard() {
+      setLoading(true)
+      setError('')
+      try {
+        const [statsResponse, groupsResponse] = await Promise.all([
+          apiRequest('/dashboard/stats'),
+          apiRequest('/groups?limit=2'),
+        ])
+        if (!active) return
+        setStats(statsResponse)
+        setGroups((groupsResponse.items || []).map((group) => {
+          const currency = group.giftBudget?.currency || 'USD'
+          const format = (amount) => new Intl.NumberFormat(
+            currency === 'INR' ? 'en-IN' : 'en-US',
+            { style: 'currency', currency, maximumFractionDigits: 2 },
+          ).format(Number(amount))
+          return {
+            id: group.groupId,
+            name: group.name,
+            participants: group.memberCount,
+            budget: `${format(group.giftBudget?.minimum || 0)} – ${format(group.giftBudget?.maximum || 0)}`,
+            date: new Date(`${group.exchangeDate}T12:00:00`).toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            }),
+            tone: group.role === 'owner' ? 'pine' : 'berry',
+            status: group.status,
+          }
+        }))
+      } catch (requestError) {
+        if (active) setError(requestError.message || 'Dashboard data could not be loaded.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadDashboard()
+    return () => { active = false }
+  }, [apiRequest])
 
   useEffect(() => {
     if (!sidebarOpen) return undefined
@@ -118,7 +148,7 @@ function DashboardPage() {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  function handleSidebarSelect(item) {
+  async function handleSidebarSelect(item) {
     setActiveItem(item.id)
     setSidebarOpen(false)
 
@@ -129,6 +159,12 @@ function DashboardPage() {
 
     if (item.to) return
 
+    if (item.action === 'logout') {
+      await logout()
+      navigate('/login', { replace: true })
+      return
+    }
+
     setNotice(sidebarNotices[item.action])
   }
 
@@ -137,7 +173,7 @@ function DashboardPage() {
   }
 
   function handleGroupView(groupName) {
-    setNotice(`${groupName} is sample data. Group details are not connected to a database.`)
+    setNotice(`${groupName} is loaded from the backend. Open My Groups for details.`)
   }
 
   return (
@@ -186,10 +222,10 @@ function DashboardPage() {
               className="dashboard-profile-chip"
               type="button"
               aria-label="Demo profile"
-              onClick={() => setNotice('This profile is sample data. Profile settings are not connected yet.')}
+              onClick={() => setNotice('Your profile is connected to the authenticated Cognito session.')}
             >
               <span className="dashboard-avatar"><Icon name="user" /></span>
-              <span className="profile-label"><small>DEMO PROFILE</small>Holiday Guest</span>
+              <span className="profile-label"><small>YOUR PROFILE</small>{user?.name || user?.email || 'Holiday Guest'}</span>
               <Icon className="profile-chevron" name="arrow" />
             </button>
           </div>
@@ -217,10 +253,22 @@ function DashboardPage() {
           <div className="dashboard-demo-banner" role="note">
             <span className="demo-banner-icon"><Icon name="sparkle" /></span>
             <p>
-              <strong>Dashboard demo</strong>
-              <span>All group, wishlist, and exchange details below are sample data. Actions are not connected to authentication or a database.</span>
+              <strong>Authenticated dashboard</strong>
+              <span>Group counts and group details are loaded from the backend. Wishlist ideas remain browser-local demo content.</span>
             </p>
           </div>
+
+          {loading && <p className="dashboard-notice" role="status">Loading dashboard data…</p>}
+          {error && <p className="dashboard-notice" role="alert">{error}</p>}
+
+          {stats && (
+            <div className="dashboard-stats-grid" aria-label="Dashboard statistics">
+              <div><span>Total groups</span><strong>{stats.totalGroups}</strong></div>
+              <div><span>Created by me</span><strong>{stats.createdByMe}</strong></div>
+              <div><span>Joined groups</span><strong>{stats.joinedGroups}</strong></div>
+              <div><span>Upcoming</span><strong>{stats.upcomingExchanges}</strong></div>
+            </div>
+          )}
 
           {notice && (
             <div className="dashboard-notice" role="status" aria-live="polite">
@@ -261,7 +309,7 @@ function DashboardPage() {
               <QuickActionCard
                 icon="sparkle"
                 title="View My Assignment"
-                description="See your private demo reveal"
+                description="See your private assignment"
                 tone="pine"
                 onClick={() => navigate('/assignment')}
               />
@@ -280,12 +328,15 @@ function DashboardPage() {
               eyebrow="GATHER YOUR PEOPLE"
               title="My Groups"
               titleId="groups-title"
-              action={<span className="section-demo-label">SAMPLE GROUPS</span>}
+              action={<span className="section-demo-label">LIVE GROUPS</span>}
             />
             <div className="groups-grid">
-              {demoGroups.map((group) => (
+              {groups.map((group) => (
                 <GroupCard group={group} key={group.name} onView={handleGroupView} />
               ))}
+              {groups.length === 0 && !loading && (
+                <p className="dashboard-empty-copy">You have no groups yet. Create one or join with an invitation code.</p>
+              )}
             </div>
           </section>
 
@@ -294,26 +345,26 @@ function DashboardPage() {
               eyebrow="MARK THE CALENDAR"
               title="Upcoming Exchange"
               titleId="exchange-title"
-              action={<span className="section-demo-label">DEMO EVENT</span>}
+              action={<span className="section-demo-label">LIVE EVENT</span>}
             />
             <div className="upcoming-card">
               <div className="upcoming-date-block">
-                <span>DEC</span>
-                <strong>20</strong>
-                <span>2026</span>
+                <span>{groups.find((group) => group.status === 'upcoming')?.date.split(' ')[0].toUpperCase() || '—'}</span>
+                <strong>{groups.find((group) => group.status === 'upcoming')?.date.split(' ')[1]?.replace(',', '') || '—'}</strong>
+                <span>{groups.find((group) => group.status === 'upcoming')?.date.split(' ')[2] || '—'}</span>
               </div>
               <div className="upcoming-copy">
-                <p className="upcoming-kicker">EVERGREEN EXCHANGE · SAMPLE</p>
+                <p className="upcoming-kicker">{groups.find((group) => group.status === 'upcoming')?.name || 'NO UPCOMING EXCHANGE'}</p>
                 <h3>A little surprise is on its way</h3>
                 <p>Gather with your group for a festive evening of thoughtful gifting.</p>
                 <div className="upcoming-meta">
-                  <span><Icon name="calendar" /> December 20, 2026</span>
-                  <span><Icon name="people" /> 8 sample participants</span>
+                  <span><Icon name="calendar" /> {groups.find((group) => group.status === 'upcoming')?.date || 'No date available'}</span>
+                  <span><Icon name="people" /> {groups.find((group) => group.status === 'upcoming')?.participants || 0} participants</span>
                 </div>
               </div>
               <div className="upcoming-note">
                 <span><Icon name="sparkle" /></span>
-                <p>No live countdown<br />Sample date only</p>
+                <p>Backend group<br />details</p>
               </div>
             </div>
           </section>

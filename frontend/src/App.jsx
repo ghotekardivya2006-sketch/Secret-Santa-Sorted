@@ -14,6 +14,8 @@ import BudgetPlannerPage from './pages/BudgetPlannerPage.jsx'
 import GiftFinderPage from './pages/GiftFinderPage.jsx'
 import AssignmentsOrganizerPage from './pages/AssignmentsOrganizerPage.jsx'
 import MyAssignmentPage from './pages/MyAssignmentPage.jsx'
+import { AuthProvider } from './auth/AuthProvider.jsx'
+import { ProtectedRoute } from './auth/ProtectedRoute.jsx'
 import { AssignmentDemoProvider } from './contexts/AssignmentDemoContext.jsx'
 import './App.css'
 
@@ -390,23 +392,27 @@ function HomePage() {
 function App() {
   return (
     <BrowserRouter>
-      <AssignmentDemoProvider>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/create-group" element={<CreateGroupPage />} />
-          <Route path="/join-group" element={<JoinGroupPage />} />
-          <Route path="/my-groups" element={<MyGroupsPage />} />
-          <Route path="/wishlist" element={<WishlistPage />} />
-          <Route path="/budget-planner" element={<BudgetPlannerPage />} />
-          <Route path="/gift-finder" element={<GiftFinderPage />} />
-          <Route path="/assignments" element={<AssignmentsOrganizerPage />} />
-          <Route path="/assignment" element={<MyAssignmentPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AssignmentDemoProvider>
+      <AuthProvider>
+        <AssignmentDemoProvider>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/create-group" element={<CreateGroupPage />} />
+              <Route path="/join-group" element={<JoinGroupPage />} />
+              <Route path="/my-groups" element={<MyGroupsPage />} />
+              <Route path="/wishlist" element={<WishlistPage />} />
+              <Route path="/budget-planner" element={<BudgetPlannerPage />} />
+              <Route path="/gift-finder" element={<GiftFinderPage />} />
+              <Route path="/assignments" element={<AssignmentsOrganizerPage />} />
+              <Route path="/assignment" element={<MyAssignmentPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AssignmentDemoProvider>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

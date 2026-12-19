@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AssignmentRestrictions from '../components/assignments/AssignmentRestrictions.jsx'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import { useAssignmentDemo } from '../contexts/useAssignmentDemo.js'
 import './Dashboard.css'
 import './AssignmentsPage.css'
@@ -37,6 +38,7 @@ const DEFAULT_GROUP = {
 function AssignmentOrganizerPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { apiRequest, user } = useAuth()
   const { assignmentPreview, generateDemoDraw, clearDemoDraw } = useAssignmentDemo()
   const routeGroup = location.state?.group
   const groupId = routeGroup?.id || DEFAULT_GROUP.id
@@ -51,11 +53,21 @@ function AssignmentOrganizerPage() {
   const [confirmation, setConfirmation] = useState('')
   const [showGenerationPrompt, setShowGenerationPrompt] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [backendGenerated, setBackendGenerated] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const nextRestrictionId = useRef(1)
 
-  const participants = DEMO_PARTICIPANTS.slice(0, participantCount)
-  const generatedForThisGroup = assignmentPreview?.groupId === groupId
+  const participants = DEMO_PARTICIPANTS.slice(0, participantCount).map((participant, index) => (
+    index === 0
+      ? {
+          ...participant,
+          id: user?.sub || participant.id,
+          name: user?.name || participant.name,
+          email: user?.email || participant.email,
+        }
+      : participant
+  ))
+  const generatedForThisGroup = backendGenerated || assignmentPreview?.groupId === groupId
   const giftBudget = routeGroup?.minimumBudget && routeGroup?.maximumBudget
     ? `${routeGroup.minimumBudget} – ${routeGroup.maximumBudget}`
     : DEFAULT_GROUP.giftBudget
@@ -121,11 +133,28 @@ function AssignmentOrganizerPage() {
     const group = { id: groupId, name: groupName, giftBudget, exchangeDate }
 
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 180))
-      const result = generateDemoDraw(participants, restrictions, group)
-      setConfirmation(
-        `A demo draw is ready for ${result.participantCount} participants. The complete assignment list is not displayed.`,
-      )
+      if (routeGroup?.id) {
+        const result = await apiRequest(`/groups/${routeGroup.id}/assignments`, {
+          method: 'POST',
+          body: {
+            participants,
+            restrictions: restrictions.map(({ firstId, secondId }) => ({
+              firstId,
+              secondId,
+            })),
+          },
+        })
+        setBackendGenerated(true)
+        setConfirmation(
+          `Assignments were generated for ${result.participantCount} participants. The complete mapping is never displayed.`,
+        )
+      } else {
+        await new Promise((resolve) => window.setTimeout(resolve, 180))
+        const result = generateDemoDraw(participants, restrictions, group)
+        setConfirmation(
+          `A demo draw is ready for ${result.participantCount} participants. The complete assignment list is not displayed.`,
+        )
+      }
     } catch (generationError) {
       setConfirmation('')
       setError(generationError.message || 'The demo assignments could not be generated. Review the participants and restrictions.')
@@ -135,6 +164,10 @@ function AssignmentOrganizerPage() {
   }
 
   function resetAssignments() {
+    if (backendGenerated) {
+      setError('Backend assignments cannot be reset from this page.')
+      return
+    }
     clearDemoDraw()
     setConfirmation('')
     setError('')
@@ -200,7 +233,7 @@ function AssignmentOrganizerPage() {
 
           <div className="assignment-demo-warning" role="note">
             <Icon name="lock" />
-            <p><strong>Frontend demo only.</strong> Assignments are generated in this browser session; they are not securely stored or privately delivered. Do not use real participant data.</p>
+            <p><strong>{routeGroup?.id ? 'Backend-connected' : 'Frontend demo only'}.</strong> The complete assignment mapping is never shown. Only the authenticated participant can retrieve their own recipient.</p>
           </div>
 
           <section className="assignment-group-summary" aria-label="Group details">

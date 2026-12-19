@@ -1,55 +1,52 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import './JoinGroupPage.css'
 
-const DEMO_INVITATION_CODE = 'SANTA-DEMO26'
-const DEMO_GROUP = {
-  name: 'Evergreen Friends Christmas',
-  description: 'A cozy holiday exchange with good friends, thoughtful gifts, and plenty of cocoa.',
-  budget: '$20 – $35',
-  date: 'December 23, 2026',
-  participants: 8,
-  creator: 'Maya Chen',
-}
-
 function JoinGroupPage() {
+  const { apiRequest } = useAuth()
   const [invitationCode, setInvitationCode] = useState('')
-  const [groupPreview, setGroupPreview] = useState(false)
   const [joinedPreview, setJoinedPreview] = useState(false)
+  const [joinedGroupName, setJoinedGroupName] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function updateCode(value) {
     setInvitationCode(value)
     setError('')
     setMessage('')
-    setGroupPreview(false)
     setJoinedPreview(false)
   }
 
-  function lookUpGroup(event) {
+  async function lookUpGroup(event) {
     event.preventDefault()
     const normalizedCode = invitationCode.trim().toUpperCase().replace(/\s+/g, '')
 
     if (!normalizedCode) {
       setError('Enter an invitation code to see the group preview.')
-      setGroupPreview(false)
       setJoinedPreview(false)
       return
     }
 
-    if (normalizedCode !== DEMO_INVITATION_CODE) {
-      setError('That code does not match our sample preview. Try the demo code shown below.')
-      setGroupPreview(false)
-      setJoinedPreview(false)
-      return
-    }
-
+    setIsSubmitting(true)
     setError('')
     setMessage('')
-    setGroupPreview(true)
-    setJoinedPreview(false)
+    try {
+      const result = await apiRequest('/groups/join', {
+        method: 'POST',
+        body: { invitationCode: normalizedCode },
+      })
+      const details = await apiRequest(`/groups/${result.groupId}`)
+      setJoinedGroupName(details.name)
+      setJoinedPreview(true)
+      setMessage(`You joined ${details.name}.`)
+    } catch (requestError) {
+      setError(requestError.message || 'The invitation could not be used. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   async function pasteInvitationCode() {
@@ -61,7 +58,7 @@ function JoinGroupPage() {
     try {
       const pastedCode = await navigator.clipboard.readText()
       if (!pastedCode.trim()) {
-        setMessage('Your clipboard is empty. Copy a code first, or enter the demo code below.')
+        setMessage('Your clipboard is empty. Copy an invitation code first.')
         return
       }
       updateCode(pastedCode)
@@ -69,11 +66,6 @@ function JoinGroupPage() {
     } catch {
       setMessage('Could not access the clipboard. You can enter the code manually instead.')
     }
-  }
-
-  function completeDemoJoin() {
-    setJoinedPreview(true)
-    setGroupPreview(false)
   }
 
   return (
@@ -101,7 +93,7 @@ function JoinGroupPage() {
               </p>
               <div className="join-hero-note">
                 <span><Icon name="sparkle" /></span>
-                <p><strong>A festive demo is waiting.</strong> Try a sample invitation code to preview the experience.</p>
+                <p><strong>A real invitation is waiting.</strong> Enter the code shared by your organizer.</p>
               </div>
             </div>
 
@@ -126,15 +118,15 @@ function JoinGroupPage() {
               {joinedPreview ? (
                 <section className="join-success-card" aria-labelledby="join-success-title">
                   <span className="join-success-icon"><Icon name="sparkle" /></span>
-                  <p className="join-card-kicker">DEMO PREVIEW COMPLETE</p>
+                  <p className="join-card-kicker">GROUP JOINED</p>
                   <h2 id="join-success-title">The more, the merrier!</h2>
                   <p>
-                    You completed the demo join step for <strong>{DEMO_GROUP.name}</strong>.
-                    This is only a preview; you have not been added to a real group.
+                    You joined <strong>{joinedGroupName}</strong>. Your membership
+                    is saved in the backend.
                   </p>
                   <div className="join-success-notice" role="note">
                     <Icon name="lock" />
-                    <span>No membership was saved, and no group data was changed.</span>
+                    <span>Your membership was created for this authenticated account.</span>
                   </div>
                   <Link className="join-primary-button join-dashboard-button" to="/dashboard">
                     Return to Dashboard <Icon name="arrow" />
@@ -150,8 +142,7 @@ function JoinGroupPage() {
                     </div>
                   </div>
                   <p className="join-card-description">
-                    Ask your group organizer for their invitation code. For a safe
-                    preview, use the sample code provided below.
+                    Ask your group organizer for their invitation code.
                   </p>
 
                   <form className="join-code-form" onSubmit={lookUpGroup} noValidate>
@@ -165,7 +156,7 @@ function JoinGroupPage() {
                         onChange={(event) => updateCode(event.target.value)}
                         placeholder="e.g. SANTA-DEMO26"
                         autoComplete="off"
-                        maxLength={32}
+                        maxLength={128}
                         aria-invalid={Boolean(error)}
                         aria-describedby={error ? 'invitation-code-error' : 'invitation-code-help'}
                       />
@@ -187,71 +178,17 @@ function JoinGroupPage() {
                         {message}
                       </p>
                     )}
-                    <button className="join-primary-button join-lookup-button" type="submit">
-                      Find Group Preview <Icon name="arrow" />
+                    <button className="join-primary-button join-lookup-button" type="submit" disabled={isSubmitting}>
+                      {isSubmitting ? 'Joining group…' : 'Join Group'} <Icon name="arrow" />
                     </button>
                   </form>
 
-                  <div className="join-demo-code" role="note">
-                    <span className="join-demo-code-icon"><Icon name="sparkle" /></span>
-                    <div>
-                      <span>SAMPLE DEMO CODE</span>
-                      <button type="button" onClick={() => updateCode(DEMO_INVITATION_CODE)}>
-                        {DEMO_INVITATION_CODE}
-                      </button>
-                    </div>
-                    <span className="join-demo-tag">PREVIEW ONLY</span>
-                  </div>
-
                   <p className="join-not-connected">
-                    <Icon name="lock" /> Joining groups is not connected to a backend.
+                    <Icon name="lock" /> Invitation codes are checked against the backend.
                   </p>
                 </section>
               )}
 
-              {groupPreview && (
-                <section className="join-group-preview" aria-labelledby="preview-group-title">
-                  <div className="join-preview-topline">
-                    <span className="join-preview-label"><i /> SAMPLE GROUP PREVIEW</span>
-                    <span className="join-preview-code">{DEMO_INVITATION_CODE}</span>
-                  </div>
-                  <h2 id="preview-group-title">{DEMO_GROUP.name}</h2>
-                  <p className="join-preview-description">{DEMO_GROUP.description}</p>
-
-                  <dl className="join-preview-details">
-                    <div>
-                      <dt><Icon name="budget" /> Gift budget</dt>
-                      <dd>{DEMO_GROUP.budget}</dd>
-                    </div>
-                    <div>
-                      <dt><Icon name="calendar" /> Exchange date</dt>
-                      <dd>{DEMO_GROUP.date}</dd>
-                    </div>
-                    <div>
-                      <dt><Icon name="people" /> Participants</dt>
-                      <dd>{DEMO_GROUP.participants} people</dd>
-                    </div>
-                    <div>
-                      <dt><Icon name="user" /> Group creator</dt>
-                      <dd>{DEMO_GROUP.creator}</dd>
-                    </div>
-                  </dl>
-
-                  <div className="join-confirmation">
-                    <span className="join-confirmation-icon"><Icon name="heart" /></span>
-                    <p>
-                      <strong>Looks like a lovely group!</strong>
-                      Review the sample details, then continue to the demo confirmation.
-                    </p>
-                  </div>
-                  <button className="join-primary-button join-this-group-button" type="button" onClick={completeDemoJoin}>
-                    Join This Group <Icon name="arrow" />
-                  </button>
-                  <p className="join-preview-disclaimer">
-                    Demo only: this action will not add you to a group or save information.
-                  </p>
-                </section>
-              )}
             </div>
 
             <aside className="join-how-card" aria-labelledby="how-codes-work">
@@ -273,7 +210,7 @@ function JoinGroupPage() {
               </ol>
               <div className="join-how-demo-note">
                 <Icon name="lock" />
-                <p><strong>For now, this is a demo.</strong> Only the sample code above displays preview details. No real group can be found or joined yet.</p>
+                <p><strong>Backend-connected.</strong> Invitation codes are validated for your authenticated account.</p>
               </div>
               <div className="join-create-link">
                 <span className="join-create-link-icon"><Icon name="gift" /></span>
