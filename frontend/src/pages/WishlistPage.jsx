@@ -43,6 +43,86 @@ const initialGifts = [
   },
 ]
 
+const WISHLIST_STORAGE_KEY = 'secret-santa-sorted:wishlist:v1'
+const wishlistTones = new Set(['pine', 'berry', 'gold'])
+
+function normalizeStoredGift(gift) {
+  if (
+    !gift ||
+    typeof gift.id !== 'string' ||
+    !gift.id.trim() ||
+    typeof gift.name !== 'string' ||
+    !gift.name.trim()
+  ) {
+    return null
+  }
+
+  const price = Number(gift.price)
+  if (!Number.isFinite(price) || price <= 0) return null
+
+  return {
+    id: gift.id.trim(),
+    name: gift.name.trim(),
+    description: typeof gift.description === 'string' ? gift.description : '',
+    category: typeof gift.category === 'string' && gift.category.trim()
+      ? gift.category
+      : 'Other',
+    price,
+    imageUrl: typeof gift.imageUrl === 'string' ? gift.imageUrl : '',
+    productUrl: typeof gift.productUrl === 'string' ? gift.productUrl : '',
+    favorite: gift.favorite === true,
+    tone: wishlistTones.has(gift.tone) ? gift.tone : 'pine',
+  }
+}
+
+function readSavedWishlist() {
+  try {
+    const savedValue = window.localStorage.getItem(WISHLIST_STORAGE_KEY)
+    if (savedValue === null) return { gifts: initialGifts, message: '' }
+
+    const parsedValue = JSON.parse(savedValue)
+    if (!Array.isArray(parsedValue)) {
+      return {
+        gifts: initialGifts,
+        message: 'Saved wishlist data could not be read. Sample gifts are shown; the saved value has not been replaced.',
+      }
+    }
+
+    const ids = new Set()
+    const gifts = parsedValue
+      .map(normalizeStoredGift)
+      .filter((gift) => {
+        if (!gift || ids.has(gift.id)) return false
+        ids.add(gift.id)
+        return true
+      })
+
+    return {
+      gifts,
+      message: gifts.length === parsedValue.length
+        ? ''
+        : 'Some saved wishlist entries were invalid and were skipped. The saved value has not been replaced.',
+    }
+  } catch {
+    return {
+      gifts: initialGifts,
+      message: 'Browser storage could not be read. Sample gifts are shown; changes may not persist.',
+    }
+  }
+}
+
+function createGiftId(existingGifts, counter) {
+  let id
+  do {
+    const randomId = globalThis.crypto?.randomUUID?.()
+    id = randomId
+      ? `wishlist-${randomId}`
+      : `wishlist-${Date.now()}-${counter.current}`
+    counter.current += 1
+  } while (existingGifts.some((gift) => gift.id === id))
+  return id
+}
+
 function WishlistEmptyIllustration() {
   return (
     <div className="wishlist-empty-illustration" aria-hidden="true">
@@ -59,13 +139,24 @@ function WishlistEmptyIllustration() {
 
 function WishlistPage() {
   const navigate = useNavigate()
+  const [savedWishlist] = useState(readSavedWishlist)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [gifts, setGifts] = useState(initialGifts)
+  const [gifts, setGifts] = useState(() => savedWishlist.gifts)
   const [activeCategory, setActiveCategory] = useState('All')
   const [formGift, setFormGift] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [storageMessage, setStorageMessage] = useState(savedWishlist.message)
   const nextGiftId = useRef(1)
+
+  function persistWishlist(nextGifts) {
+    try {
+      window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(nextGifts))
+      setStorageMessage('')
+    } catch {
+      setStorageMessage('Wishlist changes could not be saved in browser storage. They will be lost when this page closes.')
+    }
+  }
 
   useEffect(() => {
     if (!sidebarOpen) return undefined
@@ -103,47 +194,48 @@ function WishlistPage() {
       const updatedGifts = gifts.map((gift) => (
         gift.id === formGift.id ? { ...gift, ...values } : gift
       ))
-      setGifts(updatedGifts)
-      if (
-        activeCategory !== 'All' &&
-        !updatedGifts.some((gift) => gift.category === activeCategory)
-      ) {
-        setActiveCategory('All')
-      }
-      setNotice(`${values.name} updated in this temporary wishlist preview.`)
+      setGifts((current) => current.map((gift) => (
+        gift.id === formGift.id ? { ...gift, ...values } : gift
+      )))
+      persistWishlist(updatedGifts)
+      setActiveCategory('All')
+      setNotice(`${values.name} updated in your browser wishlist.`)
     } else {
-      const toneOptions = ['pine', 'berry', 'gold']
-      const id = `wishlist-gift-${nextGiftId.current}`
-      nextGiftId.current += 1
-      setGifts((current) => [
-        { id, ...values, tone: toneOptions[current.length % toneOptions.length] },
-        ...current,
-      ])
-      setNotice(`${values.name} added to this temporary wishlist preview.`)
+      const id = createGiftId(gifts, nextGiftId)
+      const newGift = {
+        id,
+        ...values,
+        tone: ['pine', 'berry', 'gold'][gifts.length % 3],
+      }
+      setGifts((current) => [newGift, ...current])
+      persistWishlist([newGift, ...gifts])
+      setNotice(`${values.name} added to your browser wishlist.`)
       setActiveCategory('All')
     }
     setFormOpen(false)
     setFormGift(null)
   }
 
-  function deleteGift(gift) {
-    const remainingGifts = gifts.filter((item) => item.id !== gift.id)
-    setGifts(remainingGifts)
-    if (
-      activeCategory !== 'All' &&
-      !remainingGifts.some((item) => item.category === activeCategory)
-    ) {
-      setActiveCategory('All')
-    }
-    setNotice(`${gift.name} removed from this temporary wishlist preview.`)
+  function deleteGift(giftId) {
+    const deletedGift = gifts.find((gift) => gift.id === giftId)
+    if (!deletedGift) return
+
+    setGifts((current) => current.filter((gift) => gift.id !== giftId))
+    persistWishlist(gifts.filter((gift) => gift.id !== giftId))
+    if (activeCategory === deletedGift.category) setActiveCategory('All')
+    setNotice(`${deletedGift.name} removed from your browser wishlist.`)
   }
 
   function toggleFavorite(id) {
+    const updatedGifts = gifts.map((gift) => (
+      gift.id === id ? { ...gift, favorite: !gift.favorite } : gift
+    ))
     setGifts((current) =>
       current.map((gift) => (
         gift.id === id ? { ...gift, favorite: !gift.favorite } : gift
       )),
     )
+    persistWishlist(updatedGifts)
   }
 
   function handleSidebarSelect(item) {
@@ -203,8 +295,15 @@ function WishlistPage() {
 
           <div className="wishlist-demo-banner" role="note">
             <Icon name="sparkle" />
-            <p><strong>Sample wishlist preview</strong> The gift ideas below are fictional examples. Your changes stay in this page session only and are not saved to an account.</p>
+            <p><strong>Browser-level demo storage</strong> Items are saved in localStorage on this browser only. They are not synced to an account or database.</p>
           </div>
+
+          {storageMessage && (
+            <div className="wishlist-storage-warning" role="alert">
+              <Icon name="sparkle" />
+              <p>{storageMessage}</p>
+            </div>
+          )}
 
           {notice && (
             <div className="wishlist-notice" role="status" aria-live="polite">
@@ -223,7 +322,7 @@ function WishlistPage() {
               <span className="wishlist-total-icon"><Icon name="heart" /></span>
               <div><strong>{gifts.filter((gift) => gift.favorite).length}</strong><span>favorite {gifts.filter((gift) => gift.favorite).length === 1 ? 'idea' : 'ideas'}</span></div>
             </div>
-            <p className="wishlist-summary-note"><Icon name="lock" /> Your ideas are just for this local preview.</p>
+            <p className="wishlist-summary-note"><Icon name="lock" /> Saved in this browser only.</p>
           </section>
 
           {gifts.length > 0 ? (
@@ -276,7 +375,7 @@ function WishlistPage() {
 
           <footer className="wishlist-page-footer">
             <span>© Secret Santa, Sorted</span>
-            <span>Wishlist items are temporary preview data.</span>
+            <span>Wishlist data is stored in this browser only.</span>
           </footer>
         </div>
       </main>

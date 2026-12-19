@@ -190,6 +190,7 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
                   to="/assignments"
                   state={{
                     group: {
+                      id: group.id,
                       name: group.name,
                       participants: group.participants,
                       minimumBudget: group.minimumBudget,

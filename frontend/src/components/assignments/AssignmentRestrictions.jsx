@@ -1,6 +1,6 @@
 import Icon from '../Icon.jsx'
 
-function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, onRemove }) {
+function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, onRemove, disabled = false }) {
   return (
     <section className="assignment-panel assignment-restrictions" aria-labelledby="assignment-restrictions-title">
       <div className="assignment-panel-heading">
@@ -24,6 +24,7 @@ function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, o
                   aria-label={`Restriction ${index + 1}, participant one`}
                   value={restriction.firstId}
                   onChange={(event) => onChange(restriction.id, 'firstId', event.target.value)}
+                  disabled={disabled}
                 >
                   <option value="">Choose a participant</option>
                   {participants.map((participant) => (
@@ -44,6 +45,7 @@ function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, o
                   aria-label={`Restriction ${index + 1}, participant two`}
                   value={restriction.secondId}
                   onChange={(event) => onChange(restriction.id, 'secondId', event.target.value)}
+                  disabled={disabled}
                 >
                   <option value="">Choose a participant</option>
                   {participants.map((participant) => (
@@ -62,6 +64,7 @@ function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, o
                 type="button"
                 aria-label={`Remove restriction ${index + 1}`}
                 onClick={() => onRemove(restriction.id)}
+                disabled={disabled}
               >
                 ×
               </button>
@@ -70,7 +73,7 @@ function AssignmentRestrictions({ participants, restrictions, onAdd, onChange, o
         </div>
       )}
 
-      <button className="assignment-add-restriction" type="button" onClick={onAdd}>
+      <button className="assignment-add-restriction" type="button" onClick={onAdd} disabled={disabled}>
         <Icon name="plus" /> Add a restricted pair
       </button>
     </section>

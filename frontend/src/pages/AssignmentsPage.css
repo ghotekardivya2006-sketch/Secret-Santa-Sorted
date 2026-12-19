@@ -655,6 +655,27 @@
   width: 100%;
 }
 
+.assignment-generating-button,
+.assignment-generating-button:hover {
+  cursor: wait;
+  transform: none;
+}
+
+.assignment-loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 250, 240, 0.4);
+  border-top-color: #e9c477;
+  border-radius: 50%;
+  animation: assignment-spin 700ms linear infinite;
+}
+
+@keyframes assignment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .assignment-generate-button svg {
   color: #e9c477;
 }
@@ -1191,6 +1212,106 @@
   max-width: 100%;
 }
 
+.assignment-confirm-dialog-layer {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  padding: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.assignment-confirm-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(13, 35, 26, 0.68);
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+}
+
+.assignment-confirm-dialog {
+  width: min(100%, 440px);
+  padding: 26px;
+  position: relative;
+  border: 1px solid #e8dfcc;
+  border-radius: 8px;
+  background: #fffdf7;
+  box-shadow: 0 24px 70px rgba(8, 29, 20, 0.3);
+  animation: assignment-enter 180ms ease both;
+}
+
+.assignment-confirm-dialog-icon {
+  width: 43px;
+  height: 43px;
+  margin-bottom: 15px;
+  display: grid;
+  place-items: center;
+  color: #966f34;
+  border: 1px solid #eadcbd;
+  border-radius: 50%;
+  background: #fbf3e2;
+}
+
+.assignment-confirm-dialog-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.assignment-confirm-dialog > .assignment-eyebrow {
+  margin-bottom: 8px;
+  color: #9c793f;
+  font-size: 8px;
+}
+
+.assignment-confirm-dialog h2 {
+  margin: 0;
+  color: #284936;
+  font-family: var(--heading);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.assignment-confirm-dialog > p:not(.assignment-eyebrow):not(.assignment-confirm-dialog-note) {
+  margin: 10px 0 18px;
+  color: #6f786e;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+.assignment-confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.assignment-confirm-cancel {
+  min-height: 41px;
+  padding: 0 14px;
+  color: #58675c;
+  border: 1px solid #e5e2d9;
+  border-radius: 4px;
+  background: #fffefa;
+  font-family: var(--body);
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.assignment-confirm-cancel:hover {
+  background: #f5f4ed;
+}
+
+.assignment-confirm-dialog-note {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  color: #8a8e84;
+  border-top: 1px solid #eeeadf;
+  font-size: 8px;
+  line-height: 1.55;
+}
+
 @keyframes assignment-enter {
   from {
     opacity: 0;
@@ -1338,6 +1459,18 @@
 
   .assignment-panel {
     padding: 13px 11px;
+  }
+
+  .assignment-confirm-dialog {
+    padding: 21px 17px;
+  }
+
+  .assignment-confirm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .assignment-confirm-dialog-actions > button {
+    width: 100%;
   }
 
   .assignment-restriction-row {

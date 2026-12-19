@@ -1,0 +1,369 @@
+openapi: 3.0.3
+info:
+  title: Secret Santa, Sorted API
+  version: 0.1.0
+  description: >
+    Stage 1 API contract. GET /health is public; POST /groups creates a group,
+    owner membership, and hashed invitation in DynamoDB. Other group handlers
+    remain unimplemented.
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Check whether the health handler is running
+      security: []
+      responses:
+        '200':
+          description: The handler is responding. This does not confirm database connectivity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups:
+    post:
+      operationId: createGroup
+      summary: Create a group owned by the authenticated user
+      security:
+        - CognitoJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupRequest'
+      responses:
+        '201':
+          description: Group and owner membership created. Invitation code is returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      operationId: getUserGroups
+      summary: List groups for the authenticated user
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque pagination cursor returned by the previous response.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of groups the authenticated user belongs to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserGroupsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups/{groupId}:
+    get:
+      operationId: getGroupDetails
+      summary: Fetch group details for a current member
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Group details visible to an authorized member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDetailsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups/join:
+    post:
+      operationId: joinGroup
+      summary: Join a group with an invitation code
+      security:
+        - CognitoJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinGroupRequest'
+      responses:
+        '200':
+          description: Membership created. No invitation code or assignment data is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    CognitoJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Cognito JWT validated by the API Gateway User Pool authorizer. Final token
+        type and scopes must be aligned with the frontend authentication flow in Stage 2.
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        service:
+          type: string
+          example: secret-santa-api
+    GiftBudget:
+      type: object
+      required:
+        - currency
+        - minimum
+        - maximum
+      properties:
+        currency:
+          type: string
+          enum:
+            - INR
+            - USD
+        minimum:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        maximum:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+      description: maximum must be greater than or equal to minimum.
+    CreateGroupRequest:
+      type: object
+      required:
+        - name
+        - giftBudget
+        - exchangeDate
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 70
+        description:
+          type: string
+          maxLength: 500
+        giftBudget:
+          $ref: '#/components/schemas/GiftBudget'
+        exchangeDate:
+          type: string
+          format: date
+          description: ISO calendar date; must be today or a future date.
+    CreateGroupResponse:
+      type: object
+      required:
+        - group
+        - invitationCode
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupSummary'
+        invitationCode:
+          type: string
+          description: High-entropy code returned only when first created; store only its hash.
+    JoinGroupRequest:
+      type: object
+      required:
+        - invitationCode
+      properties:
+        invitationCode:
+          type: string
+          minLength: 12
+          maxLength: 128
+    JoinGroupResponse:
+      type: object
+      required:
+        - groupId
+        - membershipStatus
+      properties:
+        groupId:
+          type: string
+        membershipStatus:
+          type: string
+          enum:
+            - joined
+    UserGroupsResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupSummary'
+        nextCursor:
+          type: string
+          nullable: true
+    GroupSummary:
+      type: object
+      required:
+        - groupId
+        - name
+        - role
+        - memberCount
+        - exchangeDate
+        - status
+      properties:
+        groupId:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+            - owner
+            - member
+        memberCount:
+          type: integer
+          minimum: 1
+        giftBudget:
+          $ref: '#/components/schemas/GiftBudget'
+        exchangeDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+            - upcoming
+            - completed
+        createdAt:
+          type: string
+          format: date-time
+    GroupDetailsResponse:
+      allOf:
+        - $ref: '#/components/schemas/GroupSummary'
+        - type: object
+          properties:
+            description:
+              type: string
+            members:
+              type: array
+              description: Member display names and roles only; do not include email addresses by default.
+              items:
+                type: object
+                required:
+                  - displayName
+                  - role
+                properties:
+                  displayName:
+                    type: string
+                  role:
+                    type: string
+                    enum:
+                      - owner
+                      - member
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+  responses:
+    BadRequest:
+      description: Invalid request data.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: A valid Cognito access token is required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The authenticated user is not authorized for this group.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: The group or invitation was not found or is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: The operation conflicts with current membership or group state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotImplemented:
+      description: This Stage 1 route is a placeholder and has not been implemented.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

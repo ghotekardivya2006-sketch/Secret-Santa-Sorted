@@ -8,6 +8,10 @@ export function AssignmentDemoProvider({ children }) {
   const [assignmentPreview, setAssignmentPreview] = useState(null)
 
   function generateDemoDraw(participants, restrictions, group) {
+    if (typeof group?.id !== 'string' || !group.id.trim()) {
+      throw new Error('A group identifier is required before generating a demo draw.')
+    }
+
     const assignments = generateSecretSantaAssignments(participants, restrictions)
     const viewerAssignment = assignments.find(
       (assignment) => assignment.giverId === DEMO_VIEWER_ID,
@@ -21,6 +25,7 @@ export function AssignmentDemoProvider({ children }) {
     }
 
     const participantView = {
+      groupId: group.id,
       viewerName: 'Holiday Guest',
       recipientName: recipient.name,
       recipientWishlist: [...recipient.wishlist],

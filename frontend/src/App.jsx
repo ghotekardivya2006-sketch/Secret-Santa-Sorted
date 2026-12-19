@@ -10,6 +10,8 @@ import CreateGroupPage from './pages/CreateGroupPage.jsx'
 import JoinGroupPage from './pages/JoinGroupPage.jsx'
 import MyGroupsPage from './pages/MyGroupsPage.jsx'
 import WishlistPage from './pages/WishlistPage.jsx'
+import BudgetPlannerPage from './pages/BudgetPlannerPage.jsx'
+import GiftFinderPage from './pages/GiftFinderPage.jsx'
 import AssignmentsOrganizerPage from './pages/AssignmentsOrganizerPage.jsx'
 import MyAssignmentPage from './pages/MyAssignmentPage.jsx'
 import { AssignmentDemoProvider } from './contexts/AssignmentDemoContext.jsx'
@@ -398,6 +400,8 @@ function App() {
           <Route path="/join-group" element={<JoinGroupPage />} />
           <Route path="/my-groups" element={<MyGroupsPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/budget-planner" element={<BudgetPlannerPage />} />
+          <Route path="/gift-finder" element={<GiftFinderPage />} />
           <Route path="/assignments" element={<AssignmentsOrganizerPage />} />
           <Route path="/assignment" element={<MyAssignmentPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

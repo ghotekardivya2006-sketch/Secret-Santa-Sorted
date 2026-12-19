@@ -7,6 +7,8 @@ const navigationItems = [
   { id: 'join-group', label: 'Join Group', icon: 'people', to: '/join-group' },
   { id: 'groups', label: 'My Groups', icon: 'gift', to: '/my-groups' },
   { id: 'wishlist', label: 'My Wishlist', icon: 'heart', to: '/wishlist' },
+  { id: 'budget', label: 'Budget Planner', icon: 'budget', to: '/budget-planner' },
+  { id: 'gift-finder', label: 'Gift Finder', icon: 'leaf', to: '/gift-finder' },
   { id: 'assignment', label: 'My Assignment', icon: 'sparkle', to: '/assignment' },
   { id: 'profile', label: 'My Profile', icon: 'user', target: 'profile' },
   { id: 'logout', label: 'Logout', icon: 'logout', action: 'logout' },

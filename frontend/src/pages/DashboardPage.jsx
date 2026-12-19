@@ -265,6 +265,13 @@ function DashboardPage() {
                 tone="pine"
                 onClick={() => navigate('/assignment')}
               />
+              <QuickActionCard
+                icon="leaf"
+                title="Find a Thoughtful Gift"
+                description="Explore ideas for their interests"
+                tone="green"
+                onClick={() => navigate('/gift-finder')}
+              />
             </div>
           </section>
 
