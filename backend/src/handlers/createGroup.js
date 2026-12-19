@@ -5,7 +5,7 @@ import {
   GetCommand,
   TransactWriteCommand,
 } from '@aws-sdk/lib-dynamodb'
-import { jsonResponse } from '../shared/http.js'
+import { errorResponse, jsonResponse } from '../shared/http.js'
 
 const dynamoDb = DynamoDBDocumentClient.from(new DynamoDBClient({}))
 const ALLOWED_CURRENCIES = new Set(['INR', 'USD'])
@@ -25,10 +25,6 @@ const TRANSIENT_ERROR_NAMES = new Set([
   'ThrottlingException',
   'TransactionInProgressException',
 ])
-
-function errorResponse(statusCode, code, message) {
-  return jsonResponse(statusCode, { error: { code, message } })
-}
 
 function characterLength(value) {
   return [...value].length
@@ -214,17 +210,16 @@ async function getIdempotencyResult({
     return errorResponse(409, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used with a different request.')
   }
 
-  if (item.statusCode !== 201 || typeof item.responseBody !== 'string') {
-    logger.error('Create group idempotency record is missing its original response.')
+  if (typeof item.groupId !== 'string') {
+    logger.error('Create group idempotency record is missing its group identifier.')
     return errorResponse(500, 'INTERNAL_ERROR', 'The group could not be created. Please try again later.')
   }
 
-  try {
-    return jsonResponse(item.statusCode, JSON.parse(item.responseBody))
-  } catch (error) {
-    logger.error('Create group idempotency record contains an invalid response.', error)
-    return errorResponse(500, 'INTERNAL_ERROR', 'The group could not be created. Please try again later.')
-  }
+  return errorResponse(
+    409,
+    'IDEMPOTENCY_ALREADY_PROCESSED',
+    'This Idempotency-Key was already used. Use the original response or a new key.',
+  )
 }
 
 function getCancellationReasons(error) {
@@ -262,7 +257,7 @@ export function createCreateGroupHandler({
 
     const timestamp = now()
     const today = timestamp.toISOString().slice(0, 10)
-    const validationError = validateGroupInput(input, today)
+    const validationError = validateGroupInput(input, today, timestamp.getTime())
     if (validationError) {
       return errorResponse(400, 'BAD_REQUEST', validationError)
     }
@@ -278,6 +273,36 @@ export function createCreateGroupHandler({
     const createdAt = timestamp.toISOString()
     const groupKey = `GROUP#${groupId}`
     const exchangeDate = input.exchangeDate
+    const invitationSettings = resolveInvitationSettings(
+      input.invitationSettings,
+      exchangeDate,
+    )
+    const canonicalInput = getCanonicalInput(input, invitationSettings)
+    const requestFingerprint = createHash('sha256')
+      .update(JSON.stringify(canonicalInput))
+      .digest('hex')
+    const idempotency = getIdempotencyKey(event)
+    if (idempotency.error) {
+      return errorResponse(400, 'BAD_REQUEST', idempotency.error)
+    }
+
+    const idempotencyKey = idempotency.key
+      ? createIdempotencyIdentity(organizerUserId, idempotency.key)
+      : null
+    const idempotencyExpiresAt = Math.floor(timestamp.getTime() / 1000)
+      + IDEMPOTENCY_TTL_SECONDS
+
+    if (idempotencyKey) {
+      const priorResult = await getIdempotencyResult({
+        docClient,
+        tableName,
+        key: idempotencyKey,
+        fingerprint: requestFingerprint,
+        nowEpochSeconds: Math.floor(timestamp.getTime() / 1000),
+        logger,
+      })
+      if (priorResult) return priorResult
+    }
     const group = {
       groupId,
       name: input.name.trim(),
@@ -345,6 +370,9 @@ export function createCreateGroupHandler({
               createdBy: organizerUserId,
               createdAt,
               status: 'active',
+              expiresAt: invitationSettings.expiresAtEpochSeconds,
+              maxUses: invitationSettings.maxUses,
+              useCount: 0,
             },
             ConditionExpression: 'attribute_not_exists(PK)',
           },
@@ -352,12 +380,52 @@ export function createCreateGroupHandler({
       ],
     })
 
+    if (idempotencyKey) {
+      transaction.input.TransactItems.push({
+        Put: {
+          TableName: tableName,
+          Item: {
+            ...idempotencyKey,
+            entityType: 'IDEMPOTENCY',
+            requestFingerprint,
+            groupId,
+            expiresAt: idempotencyExpiresAt,
+          },
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      })
+    }
+
     try {
       await docClient.send(transaction)
       return jsonResponse(201, { group, invitationCode })
     } catch (error) {
       if (error?.name === 'TransactionCanceledException') {
-        return errorResponse(409, 'CONFLICT', 'The group could not be created because of an identifier conflict. Please try again.')
+        const reasons = getCancellationReasons(error)
+        const idempotencyConflict = idempotencyKey
+          && hasReasonCode(reasons, [3], IDENTIFIER_CONFLICT_REASON_CODES)
+
+        if (idempotencyConflict) {
+          const priorResult = await getIdempotencyResult({
+            docClient,
+            tableName,
+            key: idempotencyKey,
+            fingerprint: requestFingerprint,
+            nowEpochSeconds: Math.floor(timestamp.getTime() / 1000),
+            logger,
+          })
+          if (priorResult) return priorResult
+        }
+
+        if (hasReasonCode(reasons, [0, 1, 2], IDENTIFIER_CONFLICT_REASON_CODES)
+          || (idempotencyKey && idempotencyConflict)) {
+          return errorResponse(409, 'CONFLICT', 'The group could not be created because an identifier already exists.')
+        }
+
+        if (hasReasonCode(reasons, [0, 1, 2, 3], TRANSIENT_TRANSACTION_REASON_CODES)
+          || TRANSIENT_ERROR_NAMES.has(error?.name)) {
+          return errorResponse(503, 'SERVICE_UNAVAILABLE', 'The group service is temporarily unavailable. Please retry.')
+        }
       }
 
       logger.error('Create group failed while writing the DynamoDB transaction.', error)

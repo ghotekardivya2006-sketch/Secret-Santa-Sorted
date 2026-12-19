@@ -116,8 +116,25 @@ Resources:
       EndpointConfiguration: REGIONAL
       Cors:
         AllowOrigin: !Sub "'${FrontendOrigin}'"
-        AllowHeaders: "'Authorization,Content-Type'"
-        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Authorization,Content-Type,Idempotency-Key'"
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+      GatewayResponses:
+        UNAUTHORIZED:
+          StatusCode: 401
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${FrontendOrigin}'"
+              Content-Type: "'application/json'"
+          ResponseTemplates:
+            application/json: '{"error":{"code":"UNAUTHORIZED","message":"A valid Cognito access token is required."}}'
+        MISSING_AUTHENTICATION_TOKEN:
+          StatusCode: 401
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${FrontendOrigin}'"
+              Content-Type: "'application/json'"
+          ResponseTemplates:
+            application/json: '{"error":{"code":"UNAUTHORIZED","message":"A valid Cognito access token is required."}}'
       Auth:
         DefaultAuthorizer: CognitoAuthorizer
         Authorizers:
@@ -149,6 +166,7 @@ Resources:
             - Sid: CreateGroupTransaction
               Effect: Allow
               Action:
+                - dynamodb:GetItem
                 - dynamodb:TransactWriteItems
               Resource: !GetAtt AppTable.Arn
       Events:
@@ -162,8 +180,8 @@ Resources:
   GetUserGroupsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Handler: src/handlers/placeholders.getUserGroups
-      Description: Placeholder for listing groups belonging to the authenticated user.
+      Handler: src/handlers/groupHandlers.getUserGroups
+      Description: Lists groups belonging to the authenticated user with pagination.
       Policies:
         - Statement:
             - Sid: PrepareUserGroupReads
@@ -185,8 +203,8 @@ Resources:
   GetGroupDetailsFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Handler: src/handlers/placeholders.getGroupDetails
-      Description: Placeholder for fetching details after checking group membership.
+      Handler: src/handlers/groupHandlers.getGroupDetails
+      Description: Fetches details after checking group membership.
       Policies:
         - Statement:
             - Sid: PrepareGroupDetailReads
@@ -206,8 +224,8 @@ Resources:
   JoinGroupFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Handler: src/handlers/placeholders.joinGroup
-      Description: Placeholder for invitation redemption and transactional membership creation.
+      Handler: src/handlers/groupHandlers.joinGroup
+      Description: Redeems an invitation and creates membership transactionally.
       Policies:
         - Statement:
             - Sid: PrepareInvitationRedemption
@@ -222,6 +240,112 @@ Resources:
           Properties:
             RestApiId: !Ref Api
             Path: /groups/join
+            Method: POST
+
+  UpdateGroupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/groupHandlers.updateGroup
+      Description: Updates group settings for the authenticated organizer.
+      Policies:
+        - Statement:
+            - Sid: UpdateOwnedGroup
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt AppTable.Arn
+      Events:
+        UpdateGroup:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /groups/{groupId}
+            Method: PUT
+
+  LeaveGroupFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/groupHandlers.leaveGroup
+      Description: Removes a member's group membership transactionally.
+      Policies:
+        - Statement:
+            - Sid: LeaveGroupTransaction
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:TransactWriteItems
+              Resource: !GetAtt AppTable.Arn
+      Events:
+        LeaveGroup:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /groups/{groupId}/membership
+            Method: DELETE
+
+  DashboardStatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/groupHandlers.dashboardStats
+      Description: Calculates dashboard statistics for the authenticated user.
+      Policies:
+        - Statement:
+            - Sid: ReadDashboardGroups
+              Effect: Allow
+              Action:
+                - dynamodb:BatchGetItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt AppTable.Arn
+                - !Sub '${AppTable.Arn}/index/*'
+      Events:
+        DashboardStats:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /dashboard/stats
+            Method: GET
+
+  GetMyAssignmentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/groupHandlers.getMyAssignment
+      Description: Returns only the authenticated participant's own assignment.
+      Policies:
+        - Statement:
+            - Sid: ReadOwnAssignment
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+              Resource: !GetAtt AppTable.Arn
+      Events:
+        GetMyAssignment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /groups/{groupId}/assignment
+            Method: GET
+
+  GenerateAssignmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/assignmentHandlers.generateAssignmentsHandler
+      Description: Generates and stores per-giver assignments for the organizer only.
+      Policies:
+        - Statement:
+            - Sid: GenerateAssignments
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:TransactWriteItems
+              Resource: !GetAtt AppTable.Arn
+      Events:
+        GenerateAssignments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /groups/{groupId}/assignments
             Method: POST
 
 Outputs:

@@ -12,6 +12,12 @@ export function jsonResponse(statusCode, payload) {
   }
 }
 
+export function errorResponse(statusCode, code, message) {
+  return jsonResponse(statusCode, {
+    error: { code, message },
+  })
+}
+
 export function notImplemented(operation) {
   return jsonResponse(501, {
     error: {

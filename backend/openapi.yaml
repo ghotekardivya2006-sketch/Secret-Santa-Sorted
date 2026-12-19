@@ -3,9 +3,8 @@ info:
   title: Secret Santa, Sorted API
   version: 0.1.0
   description: >
-    Stage 1 API contract. GET /health is public; POST /groups creates a group,
-    owner membership, and hashed invitation in DynamoDB. Other group handlers
-    remain unimplemented.
+    API contract for the implemented group operations. GET /health is public;
+    application routes require Cognito authentication.
 paths:
   /health:
     get:
@@ -27,6 +26,16 @@ paths:
       summary: Create a group owned by the authenticated user
       security:
         - CognitoJwt: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Optional user-scoped key that prevents duplicate Create Group requests for 24 hours.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: '^[\x21-\x7E]+$'
       requestBody:
         required: true
         content:
@@ -48,6 +57,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     get:
       operationId: getUserGroups
       summary: List groups for the authenticated user
@@ -79,8 +90,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
         '500':
           $ref: '#/components/responses/InternalError'
   /groups/{groupId}:
@@ -108,8 +117,146 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateGroup
+      summary: Update group settings as the organizer
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroupRequest'
+      responses:
+        '200':
+          description: Updated group details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups/{groupId}/membership:
+    delete:
+      operationId: leaveGroup
+      summary: Leave a group as a non-owner member
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Membership removed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveGroupResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups/{groupId}/assignment:
+    get:
+      operationId: getMyAssignment
+      summary: Get only the authenticated participant's own assignment
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The caller's own assignment only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyAssignmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /groups/{groupId}/assignments:
+    post:
+      operationId: generateAssignments
+      summary: Generate assignments as the organizer without returning the complete mapping
+      security:
+        - CognitoJwt: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateAssignmentsRequest'
+      responses:
+        '201':
+          description: Assignments were generated and stored per giver.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateAssignmentsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /dashboard/stats:
+    get:
+      operationId: dashboardStats
+      summary: Get dashboard counts for the authenticated user
+      security:
+        - CognitoJwt: []
+      responses:
+        '200':
+          description: Group counts derived only from the caller's memberships.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
   /groups/join:
@@ -139,8 +286,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
         '500':
           $ref: '#/components/responses/InternalError'
 components:
@@ -150,8 +295,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >
-        Cognito JWT validated by the API Gateway User Pool authorizer. Final token
-        type and scopes must be aligned with the frontend authentication flow in Stage 2.
+        Cognito JWT validated by the API Gateway User Pool authorizer.
   schemas:
     HealthResponse:
       type: object
@@ -207,6 +351,20 @@ components:
           type: string
           format: date
           description: ISO calendar date; must be today or a future date.
+        invitationSettings:
+          $ref: '#/components/schemas/InvitationSettings'
+    InvitationSettings:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+          description: Future ISO date-time. Defaults to one day after the exchange date.
+        maxUses:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 100
     CreateGroupResponse:
       type: object
       required:
@@ -218,6 +376,135 @@ components:
         invitationCode:
           type: string
           description: High-entropy code returned only when first created; store only its hash.
+    UpdateGroupRequest:
+      type: object
+      required:
+        - name
+        - giftBudget
+        - exchangeDate
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 70
+        description:
+          type: string
+          maxLength: 500
+        giftBudget:
+          $ref: '#/components/schemas/GiftBudget'
+        exchangeDate:
+          type: string
+          format: date
+    UpdateGroupResponse:
+      type: object
+      required:
+        - group
+      properties:
+        group:
+          $ref: '#/components/schemas/GroupSummary'
+        description:
+          type: string
+    LeaveGroupResponse:
+      type: object
+      required:
+        - groupId
+        - membershipStatus
+      properties:
+        groupId:
+          type: string
+        membershipStatus:
+          type: string
+          enum:
+            - left
+    MyAssignmentResponse:
+      type: object
+      required:
+        - groupId
+        - recipientId
+      properties:
+        groupId:
+          type: string
+        recipientId:
+          type: string
+        recipientName:
+          type: string
+    GenerateAssignmentsRequest:
+      type: object
+      required:
+        - participants
+      properties:
+        participants:
+          type: array
+          minItems: 3
+          maxItems: 100
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - email
+            properties:
+              id:
+                type: string
+                minLength: 1
+              name:
+                type: string
+                minLength: 1
+              email:
+                type: string
+                format: email
+        restrictions:
+          type: array
+          items:
+            type: object
+            required:
+              - firstId
+              - secondId
+            properties:
+              firstId:
+                type: string
+              secondId:
+                type: string
+    GenerateAssignmentsResponse:
+      type: object
+      required:
+        - groupId
+        - participantCount
+        - assignmentStatus
+      properties:
+        groupId:
+          type: string
+        participantCount:
+          type: integer
+          minimum: 3
+        assignmentStatus:
+          type: string
+          enum:
+            - generated
+    DashboardStatsResponse:
+      type: object
+      required:
+        - totalGroups
+        - createdByMe
+        - joinedGroups
+        - upcomingExchanges
+        - completedExchanges
+      properties:
+        totalGroups:
+          type: integer
+          minimum: 0
+        createdByMe:
+          type: integer
+          minimum: 0
+        joinedGroups:
+          type: integer
+          minimum: 0
+        upcomingExchanges:
+          type: integer
+          minimum: 0
+        completedExchanges:
+          type: integer
+          minimum: 0
     JoinGroupRequest:
       type: object
       required:
@@ -363,6 +650,12 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     InternalError:
       description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unavailable:
+      description: The service is temporarily unavailable; retry safely.
       content:
         application/json:
           schema:
