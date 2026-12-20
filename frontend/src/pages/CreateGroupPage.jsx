@@ -35,9 +35,9 @@ function isValidDateValue(value) {
 }
 
 function formatCurrency(value) {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 2,
   }).format(Number(value))
 }
@@ -165,10 +165,10 @@ function CreateGroupPage() {
       maximumBudget >= 0
 
     if (!minimumBudgetValid) {
-      nextErrors.minimumBudget = 'Enter a valid minimum budget of $0 or more.'
+      nextErrors.minimumBudget = 'Enter a valid minimum budget in Indian rupees (₹0 or more).'
     }
     if (!maximumBudgetValid) {
-      nextErrors.maximumBudget = 'Enter a valid maximum budget of $0 or more.'
+      nextErrors.maximumBudget = 'Enter a valid maximum budget in Indian rupees (₹0 or more).'
     } else if (minimumBudgetValid && maximumBudget < minimumBudget) {
       nextErrors.maximumBudget = 'Maximum budget cannot be less than the minimum budget.'
     }
@@ -287,7 +287,7 @@ function CreateGroupPage() {
           name: form.groupName.trim(),
           description: form.description.trim(),
           giftBudget: {
-            currency: 'USD',
+            currency: 'INR',
             minimum: Number(form.minimumBudget),
             maximum: Number(form.maximumBudget),
           },
@@ -457,8 +457,8 @@ function CreateGroupPage() {
                   <div className="group-section-heading">
                     <div>
                       <p className="group-section-kicker">A COMFORTABLE RANGE</p>
-                      <h3 id="budget-heading">Gift budget</h3>
-                      <p>Set the minimum and maximum spend in US dollars.</p>
+                      <h3 id="budget-heading">Gift budget in Indian rupees</h3>
+                      <p>Set the minimum and maximum spend in Indian rupees (INR).</p>
                     </div>
                     <span className="section-step-number">02</span>
                   </div>
@@ -469,7 +469,7 @@ function CreateGroupPage() {
                       type="number"
                       min="0"
                       step="0.01"
-                      prefix="$"
+                      prefix="₹"
                       value={form.minimumBudget}
                       onChange={(event) => updateFormField('minimumBudget', event.target.value)}
                       error={errors.minimumBudget}
@@ -481,7 +481,7 @@ function CreateGroupPage() {
                       type="number"
                       min="0"
                       step="0.01"
-                      prefix="$"
+                      prefix="₹"
                       value={form.maximumBudget}
                       onChange={(event) => updateFormField('maximumBudget', event.target.value)}
                       error={errors.maximumBudget}

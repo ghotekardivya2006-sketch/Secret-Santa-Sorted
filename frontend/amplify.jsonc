@@ -5,23 +5,17 @@
     "build": "npm run build",
     "output_directory": "dist"
   },
-  "routes": {
-    "/login": { "to": "/index.html", "status": 200 },
-    "/register": { "to": "/index.html", "status": 200 },
-    "/wishlist": { "to": "/index.html", "status": 200 },
-    "/gift-finder": { "to": "/index.html", "status": 200 },
-    "/about": { "to": "/index.html", "status": 200 },
-    "/how-it-works": { "to": "/index.html", "status": 200 },
-    "/dashboard": { "to": "/index.html", "status": 200 },
-    "/create-group": { "to": "/index.html", "status": 200 },
-    "/join-group": { "to": "/index.html", "status": 200 },
-    "/groups": { "to": "/index.html", "status": 200 },
-    "/my-groups": { "to": "/index.html", "status": 200 },
-    "/budget": { "to": "/index.html", "status": 200 },
-    "/budget-planner": { "to": "/index.html", "status": 200 },
-    "/assignments": { "to": "/index.html", "status": 200 },
-    "/assignment": { "to": "/index.html", "status": 200 },
-    "/profile": { "to": "/index.html", "status": 200 }
+  "backend": {
+    "auth": {
+      "appName": "App",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "emailVerification": {
+        "sendOnSignUp": true
+      }
+    }
   },
   "spa_fallback": "/index.html"
 }

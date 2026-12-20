@@ -1,4 +1,5 @@
 export const WISHLIST_STORAGE_KEY = 'secret-santa-sorted:wishlist:v1'
+export const WISHLIST_UPDATED_EVENT = 'secret-santa-sorted:wishlist-updated'
 
 export const initialGifts = [
   {
@@ -105,4 +106,7 @@ export function readSavedWishlist(storage = window.localStorage) {
 
 export function persistWishlist(gifts, storage = window.localStorage) {
   storage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(gifts))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(WISHLIST_UPDATED_EVENT))
+  }
 }

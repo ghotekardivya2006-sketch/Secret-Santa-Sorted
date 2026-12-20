@@ -66,7 +66,7 @@ const features = [
     icon: 'shield',
     title: 'Secure User Accounts',
     description:
-      'Cognito authentication protects private account features.',
+      'Amplify Better Auth protects private account features.',
     to: '/login',
   },
   {

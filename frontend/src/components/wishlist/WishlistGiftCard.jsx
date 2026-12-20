@@ -4,9 +4,9 @@ import Icon from '../Icon.jsx'
 function WishlistGiftCard({ gift, onEdit, onDelete, onToggleFavorite }) {
   const [failedImageUrl, setFailedImageUrl] = useState('')
   const imageIsAvailable = gift.imageUrl && failedImageUrl !== gift.imageUrl
-  const formattedPrice = new Intl.NumberFormat('en-US', {
+  const formattedPrice = new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 2,
   }).format(gift.price)
 

@@ -103,7 +103,7 @@ function AuthLayout({
             </p>
             <div className="auth-demo-note">
               <Icon name="lock" />
-              <p>Authentication is handled by Amazon Cognito. Your credentials are never stored in this frontend.</p>
+              <p>Authentication is handled by Amplify Better Auth. Your credentials are never stored in this frontend.</p>
             </div>
           </section>
         </main>

@@ -7,6 +7,7 @@ import WishlistGiftForm from '../components/wishlist/WishlistGiftForm.jsx'
 import {
   persistWishlist,
   readSavedWishlist,
+  WISHLIST_UPDATED_EVENT,
 } from '../utils/wishlistStorage.js'
 import './Dashboard.css'
 import './WishlistPage.css'
@@ -48,6 +49,21 @@ function WishlistPage() {
   const [notice, setNotice] = useState('')
   const [storageMessage, setStorageMessage] = useState(savedWishlist.message)
   const nextGiftId = useRef(1)
+
+  useEffect(() => {
+    function syncWishlist() {
+      const saved = readSavedWishlist()
+      setGifts(saved.gifts)
+      setStorageMessage(saved.message)
+    }
+
+    window.addEventListener(WISHLIST_UPDATED_EVENT, syncWishlist)
+    window.addEventListener('storage', syncWishlist)
+    return () => {
+      window.removeEventListener(WISHLIST_UPDATED_EVENT, syncWishlist)
+      window.removeEventListener('storage', syncWishlist)
+    }
+  }, [])
 
   function saveWishlist(nextGifts) {
     try {

@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createApiClient } from '../api/apiClient.js'
+import {
+  createBackendApiClient,
+  createBackendDataService,
+} from '../api/backendData.js'
 import { AuthContext } from './AuthContext.js'
 import {
   AuthenticationConfigurationError,
-  cognitoAuth,
-} from './cognitoAuth.js'
+} from './authErrors.js'
+import { amplifyAuth } from './backendAuth.js'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [configurationError, setConfigurationError] = useState('')
+  const dataService = useMemo(() => createBackendDataService(), [])
 
   useEffect(() => {
     let active = true
-    cognitoAuth.restoreSession()
+    amplifyAuth.restoreSession()
       .then((restored) => {
         if (active) setUser(restored?.user || null)
       })
@@ -30,26 +34,35 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
-    await cognitoAuth.logout()
+    await amplifyAuth.logout()
     setUser(null)
   }, [])
 
+  const backendApiRequest = useMemo(
+    () => createBackendApiClient({ dataService }),
+    [dataService],
+  )
+
   const apiRequest = useMemo(
-    () => createApiClient({
-      getAccessToken: cognitoAuth.getAccessToken,
-      onUnauthorized: logout,
-    }),
-    [logout],
+    () => async (path, options) => {
+      try {
+        return await backendApiRequest(path, options)
+      } catch (error) {
+        if (error?.status === 401) await logout()
+        throw error
+      }
+    },
+    [backendApiRequest, logout],
   )
 
   const login = useCallback(async (values) => {
-    const result = await cognitoAuth.login(values)
+    const result = await amplifyAuth.login(values)
     setUser(result.user)
     return result.user
   }, [])
 
   const updateProfile = useCallback(async (values) => {
-    const updatedUser = await cognitoAuth.updateProfile(values)
+    const updatedUser = await amplifyAuth.updateProfile(values)
     setUser(updatedUser)
     return updatedUser
   }, [])
@@ -62,11 +75,25 @@ export function AuthProvider({ children }) {
     login,
     updateProfile,
     logout,
-    register: cognitoAuth.register,
-    confirmEmail: cognitoAuth.confirmEmail,
-    resendConfirmationCode: cognitoAuth.resendConfirmationCode,
+    register: amplifyAuth.register,
+    resendVerificationEmail: amplifyAuth.resendVerificationEmail,
     apiRequest,
-  }), [user, loading, configurationError, login, updateProfile, logout, apiRequest])
+    loadNotifications: dataService.listNotifications,
+    markNotificationRead: dataService.markNotificationRead,
+    clearNotifications: dataService.clearNotifications,
+    refreshNotifications: dataService.refreshNotifications,
+    getProfileInterests: dataService.getProfileInterests,
+    saveProfileInterests: dataService.saveProfileInterests,
+  }), [
+    user,
+    loading,
+    configurationError,
+    login,
+    updateProfile,
+    logout,
+    apiRequest,
+    dataService,
+  ])
 
   return (
     <AuthContext.Provider value={value}>

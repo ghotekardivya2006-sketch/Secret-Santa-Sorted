@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   getLocationTarget,
   getPostLoginDestination,
+  isEmailVerificationSuccess,
 } from '../src/auth/redirect.js'
 import { resolveProtectedRouteAccess } from '../src/auth/routeAccess.js'
 import {
@@ -120,6 +121,17 @@ test('login redirect preserves query parameters and hash', () => {
       state: { from: { pathname: '/budget', search: '', hash: '' } },
     }),
     '/budget',
+  )
+})
+
+test('email verification callback is recognized on the login page', () => {
+  assert.equal(
+    isEmailVerificationSuccess({ search: '?verified=true' }),
+    true,
+  )
+  assert.equal(
+    isEmailVerificationSuccess({ search: '?verified=false' }),
+    false,
   )
 })
 

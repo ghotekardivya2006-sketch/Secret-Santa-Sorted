@@ -1,4 +1,4 @@
-import { WISHLIST_STORAGE_KEY } from './wishlistStorage.js'
+import { persistWishlist, readSavedWishlist } from './wishlistStorage.js'
 
 export const GIFT_CATEGORIES = [
   'Electronics',
@@ -104,17 +104,24 @@ const descriptions = {
   'Handmade Gifts': 'A personal handmade-style gift with a thoughtful, human touch.',
 }
 
-export const SAMPLE_GIFTS = giftSeeds.map(([name, category, price, recipient, occasion], index) => ({
-  id: `sample-gift-${index + 1}`,
-  name,
-  category,
-  price,
-  recipient,
-  occasion,
-  description: descriptions[category],
-  details: `${name} is a clearly labelled sample gift idea for ${recipient.toLowerCase()}s, suitable for ${occasion.toLowerCase()} occasions.`,
-  imageUrl: `https://picsum.photos/seed/secret-santa-${index + 1}/700/500`,
-}))
+export const SAMPLE_GIFTS = giftSeeds.map(([name, category, price, recipient, occasion], index) => {
+  const imageTags = `${name} ${category}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ',')
+    .replace(/^,|,$/g, '')
+
+  return {
+    id: `sample-gift-${index + 1}`,
+    name,
+    category,
+    price,
+    recipient,
+    occasion,
+    description: descriptions[category],
+    details: `${name} is a clearly labelled sample gift idea for ${recipient.toLowerCase()}s, suitable for ${occasion.toLowerCase()} occasions.`,
+    imageUrl: `https://loremflickr.com/700/500/${imageTags}?lock=${index + 1}`,
+  }
+})
 
 export const SELECTED_GIFTS_STORAGE_KEY = 'secret-santa-sorted:selected-gifts:v1'
 
@@ -206,15 +213,7 @@ export function getSelectedGiftsTotal(selections) {
 }
 
 export function addSampleGiftToWishlist(gift, storage = window.localStorage) {
-  const raw = storage.getItem(WISHLIST_STORAGE_KEY)
-  let gifts = []
-  try {
-    const parsed = raw ? JSON.parse(raw) : []
-    if (Array.isArray(parsed)) gifts = parsed
-  } catch {
-    gifts = []
-  }
-
+  const gifts = readSavedWishlist(storage).gifts
   const id = `gift-finder-${gift.id}`
   if (gifts.some((item) => item.id === id)) {
     return { added: false, gifts }
@@ -231,6 +230,6 @@ export function addSampleGiftToWishlist(gift, storage = window.localStorage) {
     favorite: false,
     tone: 'gold',
   }, ...gifts]
-  storage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(next))
+  persistWishlist(next, storage)
   return { added: true, gifts: next }
 }

@@ -10,3 +10,8 @@ export function getPostLoginDestination(location) {
   const requestedLocation = location?.state?.from
   return requestedLocation ? getLocationTarget(requestedLocation) : '/dashboard'
 }
+
+export function isEmailVerificationSuccess(location) {
+  return location?.state?.verified === true
+    || new URLSearchParams(location?.search || '').get('verified') === 'true'
+}

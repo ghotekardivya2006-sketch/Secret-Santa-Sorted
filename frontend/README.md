@@ -1,6 +1,6 @@
 # Secret Santa, Sorted
 
-A responsive Christmas-themed frontend for a Secret Santa gift exchange platform. The app connects Cognito authentication and the AWS SAM group APIs while preserving local-only Wishlist, Budget Planner, and Gift Finder features.
+A responsive Christmas-themed frontend for a Secret Santa gift exchange platform. The app uses Amplify Gen 3 Better Auth for account authentication and existing backend APIs while preserving local-only Wishlist, Budget Planner, and Gift Finder features.
 
 ## Run locally
 
@@ -17,15 +17,35 @@ Copy `.env.example` to `.env.local` and set:
 
 ```sh
 VITE_API_BASE_URL=https://example.execute-api.region.amazonaws.com/dev
-VITE_COGNITO_USER_POOL_ID=region_example
-VITE_COGNITO_CLIENT_ID=example-client-id
+AMPLIFY_BACKEND_URL=https://your-amplify-backend.example
+AMPLIFY_BACKEND_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-`VITE_API_BASE_URL` must include the deployed API Gateway stage. The Cognito values are public identifiers from the SAM stack outputs, not AWS credentials. Do not commit `.env` or `.env.local`.
+`VITE_API_BASE_URL` must include the deployed API Gateway stage. `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` identify the Amplify Gen 3 backend and are safe to expose to browser code. They are public backend configuration, not private AWS credentials. Do not commit `.env` or `.env.local`.
+
+### Obtain the Amplify backend configuration
+
+For a deployed Amplify Gen 3 environment, use the AWS Amplify Gen 3 CLI to retrieve the deployment values:
+
+```sh
+aws amplifygen3 deployment get --id <deployment-id> --output json
+```
+
+The command output includes `EnvironmentVariables`. Copy the values for `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` into `.env.local` for local development. Use the production deployment ID for production values.
+
+For a local Amplify Gen 3 backend, run:
+
+```sh
+aws amplifygen3 local run
+```
+
+The local run output provides the local backend URL and publishable key. The frontend's Vite configuration exposes these values to browser code at build time.
 
 ## Authentication
 
-Visit `/login` or `/register`. Registration creates a Cognito account and requires email verification. Login restores a Cognito session, refreshes access tokens when needed, and signs out through the dashboard sidebar. Private routes redirect unauthenticated users to `/login`.
+The frontend uses the official `@aws-amplifygen3/backend-client-js` SDK with Amplify Gen 3 managed Better Auth.
+
+Visit `/register` to create an account with your name, email address, and password. The registration flow sends an email verification code when verification is required. Visit `/login` to sign in with your email address and password. The frontend retrieves the active Amplify session, uses it for protected routes and authenticated API requests, and signs out through the dashboard sidebar or profile page. Private routes redirect unauthenticated users to `/login`.
 
 The Navbar shows Login, Register, and Wishlist while signed out. It shows Dashboard, Wishlist, My Groups, Budget Planner, Gift Finder, Profile, and Logout while signed in.
 
@@ -43,9 +63,9 @@ Visit `/about` for the platform story, problem, features, mission, and purpose. 
 
 ## Profile
 
-Visit `/profile` after signing in to view the authenticated Cognito profile details and log out.
+Visit `/profile` after signing in to view the authenticated Amplify Better Auth profile details and log out.
 
-The Profile page can edit the Cognito `name` attribute and save it through the authenticated session. Email is shown from Cognito and is not editable in this frontend.
+The Profile page can edit the Better Auth display name and save it through the authenticated session. Email is shown from the active session and is not editable in this frontend.
 
 ## Create Group preview
 

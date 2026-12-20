@@ -5,7 +5,10 @@ import AuthLayout from '../components/auth/AuthLayout.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 import Icon from '../components/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
-import { getPostLoginDestination } from '../auth/redirect.js'
+import {
+  getPostLoginDestination,
+  isEmailVerificationSuccess,
+} from '../auth/redirect.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,7 +19,7 @@ function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '', remember: false })
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState(() => (
-    location.state?.verified
+    isEmailVerificationSuccess(location)
       ? { type: 'success', message: 'Email verified. You can now sign in.' }
       : null
   ))

@@ -162,7 +162,7 @@ function WishlistGiftForm({ gift, onClose, onSave }) {
             <div className={`wishlist-form-field${errors.price ? ' wishlist-form-field-invalid' : ''}`}>
               <label htmlFor="gift-price">Approx. price <span aria-hidden="true">*</span></label>
               <div className="wishlist-price-input">
-                <span>$</span>
+                <span>₹</span>
                 <input
                   id="gift-price"
                   type="number"

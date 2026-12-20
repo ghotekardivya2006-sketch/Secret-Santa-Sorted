@@ -7,9 +7,13 @@ import {
 } from '../src/api/apiClient.js'
 import {
   AuthenticationConfigurationError,
-  createCognitoAuthService,
-  normalizeCognitoError,
-} from '../src/auth/cognitoAuth.js'
+  AuthenticationError,
+} from '../src/auth/authErrors.js'
+import {
+  createAmplifyAuthService,
+  getVerificationCallbackUrl,
+  normalizeAmplifyError,
+} from '../src/auth/backendAuth.js'
 
 test('API client attaches access token and Idempotency-Key headers', async () => {
   let request
@@ -84,34 +88,41 @@ test('API client refreshes access token and clears session on 401', async () => 
   assert.equal(unauthorizedHandled, true)
 })
 
-test('Cognito errors are normalized to helpful messages', () => {
-  const error = normalizeCognitoError({
-    name: 'NotAuthorizedException',
-    message: 'Internal Cognito details',
+test('Amplify Better Auth errors are normalized to helpful messages', () => {
+  const error = normalizeAmplifyError({
+    code: 'INVALID_EMAIL_OR_PASSWORD',
+    message: 'Internal auth details',
   })
-  assert.equal(error.code, 'NotAuthorizedException')
+  assert.equal(error.code, 'INVALID_EMAIL_OR_PASSWORD')
   assert.equal(error.message, 'The email address or password is incorrect.')
 })
 
-test('Cognito auth service signs in and returns a user from session attributes', async () => {
-  const fakeAuth = {
-    signIn: async () => ({ isSignedIn: true }),
-    fetchAuthSession: async () => ({
-      tokens: {
-        accessToken: { toString: () => 'access-token' },
-        idToken: { payload: { sub: 'sub-1', email: 'guest@example.test' } },
+test('Amplify auth service signs in with Better Auth and returns the session user', async () => {
+  let signInParams
+  const fakeBackend = {
+    auth: {
+      signIn: {
+        email: async (params) => {
+          signInParams = params
+          return {
+            data: {
+              session: {
+                access_token: 'access-token',
+                user: {
+                  id: 'sub-1',
+                  email: 'guest@example.test',
+                  name: 'Holiday Guest',
+                },
+              },
+            },
+            error: null,
+          }
+        },
       },
-    }),
-    getCurrentUser: async () => ({ username: 'guest@example.test', userId: 'sub-1' }),
-    fetchUserAttributes: async () => ({
-      email: 'guest@example.test',
-      name: 'Holiday Guest',
-    }),
+    },
   }
-  const service = createCognitoAuthService({
-    authFactory: async () => fakeAuth,
-    storageModeGetter: () => 'local',
-    storageModeSetter: () => {},
+  const service = createAmplifyAuthService({
+    backendFactory: async () => fakeBackend,
   })
 
   const result = await service.login({
@@ -120,16 +131,21 @@ test('Cognito auth service signs in and returns a user from session attributes',
     remember: true,
   })
 
+  assert.deepEqual(signInParams, {
+    email: 'guest@example.test',
+    password: 'Password1!',
+  })
   assert.equal(result.user.sub, 'sub-1')
   assert.equal(result.user.email, 'guest@example.test')
   assert.equal(result.user.name, 'Holiday Guest')
+  assert.equal(result.session.access_token, 'access-token')
 })
 
-test('Cognito auth service exposes a clear configuration error', async () => {
-  const service = createCognitoAuthService({
-    authFactory: async () => {
+test('Amplify auth service exposes a clear configuration error', async () => {
+  const service = createAmplifyAuthService({
+    backendFactory: async () => {
       throw new AuthenticationConfigurationError(
-        'Cognito is not configured. Set VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID.',
+        'Amplify backend authentication is not configured.',
       )
     },
   })
@@ -141,32 +157,139 @@ test('Cognito auth service exposes a clear configuration error', async () => {
     }),
     (error) =>
       error instanceof AuthenticationConfigurationError &&
-      error.message.includes('Cognito is not configured'),
+      error.message.includes('Amplify backend authentication is not configured'),
   )
 })
 
-test('Cognito auth service updates the authenticated display name', async () => {
-  const fakeAuth = {
-    updateUserAttributes: async () => {},
-    getCurrentUser: async () => ({ username: 'guest@example.test', userId: 'sub-1' }),
-    fetchAuthSession: async () => ({
-      tokens: {
-        accessToken: { toString: () => 'access-token' },
-        idToken: { payload: { sub: 'sub-1', email: 'guest@example.test' } },
+test('Amplify auth service registers with a verification link callback', async () => {
+  let signUpParams
+  const fakeBackend = {
+    auth: {
+      signUp: {
+        email: async (params) => {
+          signUpParams = params
+          return {
+            data: {
+              user: {
+                id: 'sub-1',
+                email: 'guest@example.test',
+                name: 'Holiday Guest',
+              },
+              session: null,
+            },
+            error: null,
+          }
+        },
       },
-    }),
-    fetchUserAttributes: async () => ({
-      email: 'guest@example.test',
-      name: 'Updated Guest',
-    }),
-    dispose: () => {},
+    },
   }
-  const service = createCognitoAuthService({
-    authFactory: async () => fakeAuth,
-    storageModeGetter: () => 'local',
+  const service = createAmplifyAuthService({
+    backendFactory: async () => fakeBackend,
   })
 
-  const user = await service.updateProfile({ name: 'Updated Guest' })
-  assert.equal(user.name, 'Updated Guest')
-  assert.equal(user.email, 'guest@example.test')
+  await service.register({
+    email: 'guest@example.test',
+    password: 'Password1!',
+    name: 'Holiday Guest',
+    callbackURL: 'https://secret-santa-sorted.example/login?verified=true',
+  })
+  assert.deepEqual(signUpParams, {
+    email: 'guest@example.test',
+    password: 'Password1!',
+    name: 'Holiday Guest',
+    callbackURL: 'https://secret-santa-sorted.example/login?verified=true',
+  })
+})
+
+test('Amplify verification callback uses the trusted frontend origin', () => {
+  assert.equal(
+    getVerificationCallbackUrl('https://secret-santa-sorted.example'),
+    'https://secret-santa-sorted.example/login?verified=true',
+  )
+})
+
+test('Amplify auth service resends an official verification link', async () => {
+  let resendParams
+  const fakeBackend = {
+    auth: {
+      resendVerificationEmail: async (params) => {
+        resendParams = params
+        return { data: {}, error: null }
+      },
+    },
+  }
+  const service = createAmplifyAuthService({
+    backendFactory: async () => fakeBackend,
+  })
+
+  await service.resendVerificationEmail({
+    email: 'guest@example.test',
+    callbackURL: 'https://secret-santa-sorted.example/login?verified=true',
+  })
+
+  assert.deepEqual(resendParams, {
+    email: 'guest@example.test',
+    callbackURL: 'https://secret-santa-sorted.example/login?verified=true',
+  })
+})
+
+test('Amplify auth service restores a session and signs out', async () => {
+  let signOutCalled = false
+  const fakeBackend = {
+    auth: {
+      getSession: async () => ({
+        data: {
+          session: {
+            access_token: 'access-token',
+            user: {
+              id: 'sub-1',
+              email: 'guest@example.test',
+              name: 'Holiday Guest',
+            },
+          },
+        },
+        error: null,
+      }),
+      signOut: async () => {
+        signOutCalled = true
+        return { error: null }
+      },
+    },
+  }
+  const service = createAmplifyAuthService({
+    backendFactory: async () => fakeBackend,
+  })
+
+  const restored = await service.restoreSession()
+  assert.equal(restored.user.sub, 'sub-1')
+  assert.equal(restored.session.access_token, 'access-token')
+
+  await service.logout()
+  assert.equal(signOutCalled, true)
+})
+
+test('Amplify auth service returns useful server errors', async () => {
+  const service = createAmplifyAuthService({
+    backendFactory: async () => ({
+      auth: {
+        signIn: {
+          email: async () => ({
+            data: null,
+            error: {
+              code: 'INVALID_EMAIL_OR_PASSWORD',
+              message: 'Internal auth details',
+            },
+          }),
+        },
+      },
+    }),
+  })
+
+  await assert.rejects(
+    service.login({ email: 'guest@example.test', password: 'Password1!' }),
+    (error) =>
+      error instanceof AuthenticationError &&
+      error.code === 'INVALID_EMAIL_OR_PASSWORD' &&
+      error.message === 'The email address or password is incorrect.',
+  )
 })

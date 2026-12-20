@@ -1,19 +1,17 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import AuthField from '../components/auth/AuthField.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 import Icon from '../components/Icon.jsx'
 import { useAuth } from '../auth/useAuth.js'
+import { getVerificationCallbackUrl } from '../auth/backendAuth.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function RegisterPage() {
-  const navigate = useNavigate()
   const {
     register,
-    confirmEmail,
-    resendConfirmationCode,
+    resendVerificationEmail,
     configurationError,
   } = useAuth()
   const [form, setForm] = useState({
@@ -24,7 +22,6 @@ function RegisterPage() {
   })
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState(null)
-  const [verificationCode, setVerificationCode] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -92,11 +89,12 @@ function RegisterPage() {
         email,
         password: form.password,
         name: form.fullName.trim(),
+        callbackURL: getVerificationCallbackUrl(window.location.origin),
       })
       setPendingEmail(email)
       setStatus({
         type: 'success',
-        message: 'Account created. Enter the verification code sent to your email.',
+        message: 'Account created. Check your inbox and click the verification link to finish setting up your account.',
       })
     } catch (error) {
       setStatus({
@@ -108,39 +106,18 @@ function RegisterPage() {
     }
   }
 
-  async function handleConfirmation(event) {
-    event.preventDefault()
-    if (!verificationCode.trim()) {
-      setStatus({ type: 'error', message: 'Enter your email verification code.' })
-      return
-    }
-
-    setIsSubmitting(true)
-    try {
-      await confirmEmail({ email: pendingEmail, code: verificationCode.trim() })
-      navigate('/login', {
-        replace: true,
-        state: { verified: true },
-      })
-    } catch (error) {
-      setStatus({
-        type: 'error',
-        message: error.message || 'Email verification failed. Please try again.',
-      })
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
   async function handleResend() {
     setIsSubmitting(true)
     try {
-      await resendConfirmationCode(pendingEmail)
-      setStatus({ type: 'success', message: 'A new verification code has been sent.' })
+      await resendVerificationEmail({
+        email: pendingEmail,
+        callbackURL: getVerificationCallbackUrl(window.location.origin),
+      })
+      setStatus({ type: 'success', message: 'A new verification link has been sent.' })
     } catch (error) {
       setStatus({
         type: 'error',
-        message: error.message || 'The verification code could not be sent.',
+        message: error.message || 'The verification link could not be sent.',
       })
     } finally {
       setIsSubmitting(false)
@@ -157,43 +134,29 @@ function RegisterPage() {
       alternateTo="/login"
     >
       {pendingEmail ? (
-        <form className="auth-form" onSubmit={handleConfirmation} noValidate>
-          <AuthField
-            id="verificationCode"
-            label="Email verification code"
-            icon="lock"
-            value={verificationCode}
-            onChange={(event) => setVerificationCode(event.target.value)}
-            autoComplete="one-time-code"
-            placeholder="Enter the code from your email"
-          />
-          {configurationError && (
-            <p className="auth-form-message auth-form-message-error" role="alert">
-              {configurationError}
-            </p>
-          )}
+        <div className="auth-form">
           {configurationError && (
             <p className="auth-form-message auth-form-message-error" role="alert">
               {configurationError}
             </p>
           )}
           {status && (
-            <p className={`auth-form-message auth-form-message-${status.type}`} role="status">
+            <p
+              className={`auth-form-message auth-form-message-${status.type}`}
+              role={status.type === 'error' ? 'alert' : 'status'}
+            >
               {status.message}
             </p>
           )}
-          <button className="auth-submit" type="submit" disabled={isSubmitting || Boolean(configurationError)}>
-            {isSubmitting ? 'Verifying…' : 'Verify Email'} <Icon name="arrow" />
-          </button>
           <button
             className="auth-submit"
             type="button"
             disabled={isSubmitting}
             onClick={handleResend}
           >
-            Resend code
+            {isSubmitting ? 'Sending…' : 'Resend verification link'}
           </button>
-        </form>
+        </div>
       ) : (
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <AuthField

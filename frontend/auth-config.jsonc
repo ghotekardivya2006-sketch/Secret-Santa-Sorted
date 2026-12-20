@@ -1,0 +1,10 @@
+{
+  "appName": "App",
+  "emailAndPassword": {
+    "enabled": true,
+    "requireEmailVerification": true
+  },
+  "emailVerification": {
+    "sendOnSignUp": true
+  }
+}

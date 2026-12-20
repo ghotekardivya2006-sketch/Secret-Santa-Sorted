@@ -220,7 +220,7 @@ function DashboardPage() {
               className="dashboard-profile-chip"
               type="button"
               aria-label="Open profile information"
-              onClick={() => setNotice('Your profile is connected to the authenticated Cognito session.')}
+              onClick={() => setNotice('Your profile is connected to the authenticated Amplify session.')}
             >
               <span className="dashboard-avatar"><Icon name="user" /></span>
               <span className="profile-label"><small>YOUR PROFILE</small>{user?.name || user?.email || 'Holiday Guest'}</span>

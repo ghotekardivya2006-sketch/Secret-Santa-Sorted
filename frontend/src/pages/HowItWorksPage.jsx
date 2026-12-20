@@ -10,7 +10,7 @@ const steps = [
     number: '01',
     icon: 'user',
     title: 'Create Your Account',
-    description: 'Register with your name, email, and a secure password. Cognito sends a verification code to your email.',
+    description: 'Register with your name, email, and a secure password. Amplify sends a verification code to your email.',
     action: 'Create Account',
     to: '/register',
   },

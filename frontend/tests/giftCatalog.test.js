@@ -12,6 +12,7 @@ import {
   removeSelectedGift,
   SAMPLE_GIFTS,
 } from '../src/utils/giftCatalog.js'
+import { readSavedWishlist } from '../src/utils/wishlistStorage.js'
 
 test('Gift Finder filters sample gifts by name, category, and price range', () => {
   const byName = filterSampleGifts({ search: 'earbuds' })
@@ -48,9 +49,17 @@ test('Gift Finder catalogue contains at least 60 gifts across every required cat
   GIFT_CATEGORIES.forEach((category) => {
     assert.ok(SAMPLE_GIFTS.some((gift) => gift.category === category))
   })
-  SAMPLE_GIFTS.forEach((gift) => {
+  SAMPLE_GIFTS.forEach((gift, index) => {
     assert.ok(gift.name)
     assert.ok(gift.imageUrl)
+    assert.match(gift.imageUrl, /^https:\/\/loremflickr\.com\/700\/500\//)
+    assert.doesNotMatch(gift.imageUrl, /picsum/i)
+    const imageUrl = new URL(gift.imageUrl)
+    const imageTags = imageUrl.pathname.split('/').pop().split(',')
+    gift.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).forEach((tag) => {
+      assert.ok(imageTags.includes(tag))
+    })
+    assert.equal(imageUrl.searchParams.get('lock'), String(index + 1))
     assert.ok(gift.price > 0)
     assert.ok(gift.description)
     assert.ok(gift.recipient)
@@ -94,8 +103,9 @@ test('selected sample gift can be added to browser Wishlist once', () => {
 
   assert.equal(first.added, true)
   assert.equal(second.added, false)
-  assert.equal(second.gifts.length, 1)
-  assert.equal(second.gifts[0].name, gift.name)
+  assert.equal(second.gifts.length, first.gifts.length)
+  assert.ok(second.gifts.some((item) => item.name === gift.name))
+  assert.deepEqual(readSavedWishlist(storage).gifts, first.gifts)
 })
 
 test('selected gifts persist and restore after refresh', () => {

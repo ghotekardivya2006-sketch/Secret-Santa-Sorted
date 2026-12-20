@@ -103,7 +103,7 @@ function ProfilePage() {
           <header className="profile-heading">
             <p className="profile-eyebrow"><Icon name="snowflake" /> YOUR FESTIVE PROFILE</p>
             <h1>Your Christmas account</h1>
-            <p>Your authenticated Cognito session is active.</p>
+            <p>Your authenticated Amplify session is active.</p>
           </header>
 
           <section className="profile-card" aria-labelledby="profile-card-title">
@@ -162,7 +162,7 @@ function ProfilePage() {
             </div>
             <div>
               <span>Session</span>
-              <strong>Authenticated with Cognito</strong>
+              <strong>Authenticated with Amplify Better Auth</strong>
             </div>
           </section>
 
