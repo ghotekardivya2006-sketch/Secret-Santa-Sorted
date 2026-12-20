@@ -164,6 +164,31 @@
   color: #5e543f;
 }
 
+.wishlist-storage-warning {
+  margin: -5px 0 14px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid #eddfc7;
+  border-radius: 5px;
+  background: #fff8eb;
+}
+
+.wishlist-storage-warning > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: #a37d3e;
+}
+
+.wishlist-storage-warning p {
+  margin: 0;
+  color: #786443;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
 .wishlist-notice {
   margin: 0 0 14px;
   padding: 9px 11px;

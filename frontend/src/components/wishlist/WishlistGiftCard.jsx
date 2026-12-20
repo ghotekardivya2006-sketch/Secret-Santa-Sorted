@@ -67,7 +67,7 @@ function WishlistGiftCard({ gift, onEdit, onDelete, onToggleFavorite }) {
           <button
             className="wishlist-delete-button"
             type="button"
-            onClick={() => onDelete(gift)}
+            onClick={() => onDelete(gift.id)}
           >
             <Icon name="trash" /> Delete
           </button>

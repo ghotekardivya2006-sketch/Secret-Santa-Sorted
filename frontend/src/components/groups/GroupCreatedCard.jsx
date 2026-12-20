@@ -5,11 +5,11 @@ function GroupCreatedCard({ group, copyMessage, onCopy, onCreateAnother }) {
   return (
     <section className="group-created-card" aria-labelledby="group-created-title">
       <div className="created-success-mark"><Icon name="sparkle" /></div>
-      <p className="created-kicker">YOUR PREVIEW IS READY</p>
-      <h2 id="group-created-title">Your group has been prepared!</h2>
+      <p className="created-kicker">YOUR GROUP IS READY</p>
+      <h2 id="group-created-title">Your group has been created!</h2>
       <p className="created-intro">
-        This is a temporary preview for <strong>{group.name}</strong>. It has not
-        been saved or sent to anyone.
+        Your saved group <strong>{group.name}</strong> is ready. Share the
+        invitation code with your guests.
       </p>
 
       <div className="invitation-code-card">
@@ -17,7 +17,7 @@ function GroupCreatedCard({ group, copyMessage, onCopy, onCreateAnother }) {
           <span><Icon name="gift" /></span>
           <div>
             <p>INVITATION CODE</p>
-            <small>Temporary demo code · not a live invite</small>
+            <small>Live invitation code · share it once</small>
           </div>
         </div>
         <code className="invitation-code">{group.invitationCode}</code>
@@ -59,7 +59,7 @@ function GroupCreatedCard({ group, copyMessage, onCopy, onCreateAnother }) {
 
       <div className="created-data-note" role="note">
         <Icon name="lock" />
-        <p>Frontend-only preview. Nothing has been stored in a database, and this code cannot be used to join a real group.</p>
+        <p>The group and invitation are saved in the backend. Participant names and pairing restrictions entered on this form are still frontend-only and are not persisted by the current API.</p>
       </div>
 
       <div className="created-actions">
@@ -67,7 +67,7 @@ function GroupCreatedCard({ group, copyMessage, onCopy, onCreateAnother }) {
           Return to Dashboard <Icon name="arrow" />
         </Link>
         <button className="create-another-button" type="button" onClick={onCreateAnother}>
-          Create Another Preview
+          Create Another Group
         </button>
       </div>
     </section>

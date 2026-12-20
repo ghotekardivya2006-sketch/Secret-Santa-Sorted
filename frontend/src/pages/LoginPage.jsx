@@ -1,15 +1,26 @@
 import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import AuthField from '../components/auth/AuthField.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
+import { getPostLoginDestination } from '../auth/redirect.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login, configurationError } = useAuth()
   const [form, setForm] = useState({ email: '', password: '', remember: false })
   const [errors, setErrors] = useState({})
-  const [status, setStatus] = useState(null)
+  const [status, setStatus] = useState(() => (
+    location.state?.verified
+      ? { type: 'success', message: 'Email verified. You can now sign in.' }
+      : null
+  ))
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleChange(event) {
     const { name, type, checked, value } = event.target
@@ -21,7 +32,7 @@ function LoginPage() {
     setStatus(null)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
     const email = form.email.trim()
@@ -48,18 +59,35 @@ function LoginPage() {
       return
     }
 
-    setStatus({
-      type: 'success',
-      message:
-        'Your details pass validation. Sign-in is not connected yet, so you have not been logged in.',
-    })
+    if (configurationError) {
+      setStatus({ type: 'error', message: configurationError })
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await login({
+        email,
+        password: form.password,
+        remember: form.remember,
+      })
+      const destination = getPostLoginDestination(location)
+      navigate(destination, { replace: true })
+    } catch (error) {
+      setStatus({
+        type: 'error',
+        message: error.message || 'Sign-in failed. Please try again.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   function handleForgotPassword(event) {
     event.preventDefault()
     setStatus({
       type: 'info',
-      message: 'Password recovery is not available yet because authentication is not connected.',
+      message: 'Password recovery is not available in this frontend yet.',
     })
   }
 
@@ -115,6 +143,11 @@ function LoginPage() {
             Forgot password?
           </a>
         </div>
+        {configurationError && (
+          <p className="auth-form-message auth-form-message-error" role="alert">
+            {configurationError}
+          </p>
+        )}
         {status && (
           <p
             className={`auth-form-message auth-form-message-${status.type}`}
@@ -124,8 +157,8 @@ function LoginPage() {
             {status.message}
           </p>
         )}
-        <button className="auth-submit" type="submit">
-          Log in <Icon name="arrow" />
+        <button className="auth-submit" type="submit" disabled={isSubmitting || Boolean(configurationError)}>
+          {isSubmitting ? 'Signing in…' : 'Log in'} <Icon name="arrow" />
         </button>
       </form>
     </AuthLayout>

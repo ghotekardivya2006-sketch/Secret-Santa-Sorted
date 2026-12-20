@@ -6,16 +6,16 @@ function Footer() {
     <footer className="site-footer">
       <div className="page-shell footer-main">
         <div className="footer-brand-block">
-          <a className="footer-brand" href="#home">
+          <Link className="footer-brand" to="/">
             <span className="footer-brand-mark" aria-hidden="true">✦</span>
             <span>Secret Santa<span>, Sorted</span></span>
-          </a>
+          </Link>
           <p>Bringing a little more magic to the way we celebrate together.</p>
         </div>
         <div className="footer-links">
-          <a href="#home">Home</a>
-          <a href="#about">About</a>
-          <a href="#how-it-works">How It Works</a>
+          <Link to="/">Home</Link>
+          <Link to="/about">About</Link>
+          <Link to="/how-it-works">How It Works</Link>
           <Link to="/login">Login</Link>
           <Link to="/register">Register</Link>
         </div>

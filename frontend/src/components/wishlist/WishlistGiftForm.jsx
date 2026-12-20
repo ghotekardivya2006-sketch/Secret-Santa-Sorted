@@ -18,7 +18,7 @@ function getInitialValues(gift) {
         name: gift.name,
         description: gift.description,
         category: gift.category,
-        price: gift.price,
+        price: String(gift.price),
         imageUrl: gift.imageUrl,
         productUrl: gift.productUrl,
         favorite: gift.favorite,
@@ -70,12 +70,13 @@ function WishlistGiftForm({ gift, onClose, onSave }) {
   function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
-    const price = Number(values.price)
+    const priceValue = String(values.price ?? '').trim()
+    const price = Number(priceValue)
 
     if (!values.name.trim()) {
       nextErrors.name = 'Enter a gift name.'
     }
-    if (!values.price.trim() || !Number.isFinite(price) || price <= 0) {
+    if (!priceValue || !Number.isFinite(price) || price <= 0) {
       nextErrors.price = 'Enter a valid price greater than zero.'
     }
 
@@ -116,7 +117,7 @@ function WishlistGiftForm({ gift, onClose, onSave }) {
         </button>
         <p className="wishlist-dialog-kicker">A LITTLE SOMETHING SPECIAL</p>
         <h2 id="wishlist-form-title">{gift ? 'Edit Gift Idea' : 'Add a Gift Idea'}</h2>
-        <p className="wishlist-dialog-intro">Keep your wishlist in this page preview. It will not be saved to an account.</p>
+        <p className="wishlist-dialog-intro">Your changes are saved in this browser only, not to an account or database.</p>
 
         <form className="wishlist-gift-form" onSubmit={handleSubmit} noValidate>
           <div className={`wishlist-form-field${errors.name ? ' wishlist-form-field-invalid' : ''}`}>

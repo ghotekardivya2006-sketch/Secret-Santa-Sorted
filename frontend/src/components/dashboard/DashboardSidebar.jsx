@@ -1,18 +1,27 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../Icon.jsx'
-
-const navigationItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', to: '/dashboard' },
-  { id: 'create-group', label: 'Create Group', icon: 'plus', to: '/create-group' },
-  { id: 'join-group', label: 'Join Group', icon: 'people', to: '/join-group' },
-  { id: 'groups', label: 'My Groups', icon: 'gift', to: '/my-groups' },
-  { id: 'wishlist', label: 'My Wishlist', icon: 'heart', to: '/wishlist' },
-  { id: 'assignment', label: 'My Assignment', icon: 'sparkle', to: '/assignment' },
-  { id: 'profile', label: 'My Profile', icon: 'user', target: 'profile' },
-  { id: 'logout', label: 'Logout', icon: 'logout', action: 'logout' },
-]
+import { useAuth } from '../../auth/useAuth.js'
+import {
+  authenticatedSidebarItems,
+  loggedOutSidebarItems,
+} from '../../routes/navigationConfig.js'
 
 function DashboardSidebar({ activeItem, isOpen, onSelect }) {
+  const navigate = useNavigate()
+  const { isAuthenticated, logout } = useAuth()
+  const navigationItems = isAuthenticated
+    ? authenticatedSidebarItems
+    : loggedOutSidebarItems
+
+  async function handleItem(item) {
+    if (item.action === 'logout') {
+      await logout()
+      navigate('/login', { replace: true })
+      return
+    }
+    onSelect(item)
+  }
+
   return (
     <aside className={`dashboard-sidebar${isOpen ? ' dashboard-sidebar-open' : ''}`}>
       <Link className="dashboard-brand" to="/" aria-label="Secret Santa, Sorted home">
@@ -42,7 +51,7 @@ function DashboardSidebar({ activeItem, isOpen, onSelect }) {
               to={item.to}
               key={item.id}
               aria-current={activeItem === item.id ? 'page' : undefined}
-              onClick={() => onSelect(item)}
+              onClick={() => handleItem(item)}
             >
               {content}
             </Link>
@@ -52,7 +61,7 @@ function DashboardSidebar({ activeItem, isOpen, onSelect }) {
               type="button"
               key={item.id}
               aria-current={activeItem === item.id ? 'page' : undefined}
-              onClick={() => onSelect(item)}
+              onClick={() => handleItem(item)}
             >
               {content}
             </button>
@@ -62,7 +71,7 @@ function DashboardSidebar({ activeItem, isOpen, onSelect }) {
 
       <div className="sidebar-demo-note">
         <span><Icon name="sparkle" /></span>
-        <p>Demo preview<br />Your festive hub is a sample</p>
+        <p>{isAuthenticated ? 'Your festive hub' : 'Explore the wishlist'}<br />{isAuthenticated ? 'Signed-in navigation' : 'No login required'}</p>
       </div>
     </aside>
   )

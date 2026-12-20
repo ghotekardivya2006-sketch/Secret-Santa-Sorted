@@ -1,72 +1,57 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import './Dashboard.css'
 import './MyGroupsPage.css'
 
-const demoGroups = [
-  {
-    id: 'evergreen',
-    name: 'Evergreen Exchange',
-    description: 'A little holiday tradition with the people who make every season brighter.',
-    creator: 'You · demo profile',
-    relationship: 'created',
-    participants: 8,
-    minimumBudget: '$15',
-    maximumBudget: '$25',
-    date: 'December 20, 2026',
-    status: 'upcoming',
-    invitationCode: 'SANTA-EVER-26',
-    tone: 'pine',
-    participantNames: ['You (demo profile)', 'Avery Brooks', 'Jordan Lee', 'Casey Morgan', 'Riley Chen', 'Sam Patel', 'Taylor Woods', 'Quinn Davis'],
-  },
-  {
-    id: 'winter-cabin',
-    name: 'Winter Cabin Crew',
-    description: 'Warm socks, cozy cocoa, and a thoughtful gift exchange after our cabin weekend.',
-    creator: 'Maya Chen',
-    relationship: 'joined',
-    participants: 6,
-    minimumBudget: '$20',
-    maximumBudget: '$30',
-    date: 'December 22, 2026',
-    status: 'upcoming',
-    invitationCode: '',
-    tone: 'berry',
-    participantNames: ['Maya Chen', 'Alex Rivera', 'Jamie Parker', 'Morgan Blake', 'Robin Ellis', 'You (demo profile)'],
-  },
-  {
-    id: 'cocoa-carols',
-    name: 'Cocoa & Carols',
-    description: 'A cheerful neighborhood exchange with handmade ornaments and plenty of singing.',
-    creator: 'Priya Shah',
-    relationship: 'joined',
-    participants: 5,
-    minimumBudget: '$10',
-    maximumBudget: '$20',
-    date: 'December 12, 2026',
-    status: 'completed',
-    invitationCode: '',
-    tone: 'pine',
-    participantNames: ['Priya Shah', 'Noah Kim', 'Emery Jones', 'Sasha Cole', 'You (demo profile)'],
-  },
-  {
-    id: 'family-circle',
-    name: 'Family Gift Circle',
-    description: 'A simple family tradition that keeps the focus on time together and small surprises.',
-    creator: 'You · demo profile',
-    relationship: 'created',
-    participants: 9,
-    minimumBudget: '$25',
-    maximumBudget: '$40',
-    date: 'December 14, 2026',
-    status: 'completed',
-    invitationCode: '',
-    tone: 'berry',
-    participantNames: ['You (demo profile)', 'Jamie Parker', 'Emery Jones', 'Robin Ellis', 'Taylor Woods', 'Avery Brooks', 'Noah Kim', 'Sam Patel', 'Quinn Davis'],
-  },
-]
+function formatAmount(amount, currency) {
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(Number(amount))
+}
+
+function formatDate(value) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
+function mapGroupSummary(group) {
+  const currency = group.giftBudget?.currency || 'USD'
+  return {
+    id: group.groupId,
+    name: group.name,
+    description: '',
+    creator: group.role === 'owner' ? 'You' : 'Group organizer',
+    relationship: group.role === 'owner' ? 'created' : 'joined',
+    participants: group.memberCount,
+    minimumBudget: formatAmount(group.giftBudget?.minimum || 0, currency),
+    maximumBudget: formatAmount(group.giftBudget?.maximum || 0, currency),
+    minimumAmount: group.giftBudget?.minimum,
+    maximumAmount: group.giftBudget?.maximum,
+    currency,
+    exchangeDate: group.exchangeDate,
+    date: formatDate(group.exchangeDate),
+    status: group.status,
+    tone: group.role === 'owner' ? 'pine' : 'berry',
+    participantNames: [],
+  }
+}
+
+function mapGroupDetails(details) {
+  const group = mapGroupSummary(details)
+  return {
+    ...group,
+    description: details.description || '',
+    participantNames: (details.members || []).map((member) => member.displayName),
+  }
+}
 
 const filters = [
   { id: 'all', label: 'All Groups' },
@@ -86,12 +71,11 @@ function GroupStatus({ status }) {
   )
 }
 
-function GroupCard({ group, onAction, onCopyCode }) {
+function GroupCard({ group, onAction }) {
   return (
     <article className={`my-group-card my-group-card-${group.tone}`}>
       <div className="my-group-card-top">
         <span className="my-group-card-icon"><Icon name="gift" /></span>
-        <span className="my-group-demo-tag">SAMPLE DATA</span>
       </div>
       <div className="my-group-card-title-row">
         <h2>{group.name}</h2>
@@ -122,18 +106,6 @@ function GroupCard({ group, onAction, onCopyCode }) {
         </div>
       </dl>
 
-      {group.invitationCode && (
-        <div className="my-group-invitation">
-          <div>
-            <span>INVITATION CODE</span>
-            <code>{group.invitationCode}</code>
-          </div>
-          <button type="button" onClick={() => onCopyCode(group)} aria-label={`Copy invitation code for ${group.name}`}>
-            <Icon name="copy" /> Copy
-          </button>
-        </div>
-      )}
-
       <div className="my-group-actions">
         <button className="my-group-view-button" type="button" onClick={() => onAction('view', group)}>
           View Group <Icon name="arrow" />
@@ -149,15 +121,44 @@ function GroupCard({ group, onAction, onCopyCode }) {
   )
 }
 
-function GroupDialog({ dialog, onClose, onConfirmLeave }) {
+function GroupDialog({ dialog, onClose, onConfirmLeave, onEdit, onSaveUpdate }) {
+  const action = dialog?.action
+  const group = dialog?.group
+  const [editDraft, setEditDraft] = useState({
+    name: group?.name || '',
+    description: group?.description || '',
+    minimum: group?.minimumAmount,
+    maximum: group?.maximumAmount,
+    exchangeDate: group?.exchangeDate,
+  })
+
   if (!dialog) return null
 
-  const { action, group } = dialog
   const title = action === 'view'
     ? group.name
     : action === 'participants'
       ? `${group.name} · Participants`
+      : action === 'edit'
+        ? `Edit ${group.name}`
       : `Leave ${group.name}?`
+
+  function updateEditDraft(field, value) {
+    setEditDraft((current) => ({ ...current, [field]: value }))
+  }
+
+  function saveUpdate(event) {
+    event.preventDefault()
+    onSaveUpdate(group.id, {
+      name: editDraft.name,
+      description: editDraft.description,
+      giftBudget: {
+        currency: group.currency,
+        minimum: Number(editDraft.minimum),
+        maximum: Number(editDraft.maximum),
+      },
+      exchangeDate: editDraft.exchangeDate,
+    })
+  }
 
   return (
     <div className="my-groups-dialog-layer">
@@ -169,7 +170,7 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
       />
       <section className="my-groups-dialog" role="dialog" aria-modal="true" aria-labelledby="my-groups-dialog-title">
         <button className="my-groups-dialog-close" type="button" aria-label="Close dialog" onClick={onClose}>×</button>
-        <p className="my-groups-dialog-kicker">SAMPLE GROUP DETAILS</p>
+        <p className="my-groups-dialog-kicker">GROUP DETAILS</p>
         <h2 id="my-groups-dialog-title">{title}</h2>
 
         {action === 'view' && (
@@ -177,19 +178,29 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
             <p className="dialog-group-description">{group.description}</p>
             <div className="dialog-group-meta">
               <span><Icon name="user" /> Created by {group.creator}</span>
-              <span><Icon name="people" /> {group.participants} sample participants</span>
+              <span><Icon name="people" /> {group.participants} participants</span>
               <span><Icon name="budget" /> {group.minimumBudget} – {group.maximumBudget}</span>
               <span><Icon name="calendar" /> {group.date}</span>
             </div>
-            <p className="dialog-demo-note">This is fictional sample data. Group details are not loaded from a database.</p>
+            <p className="dialog-demo-note">Group details loaded for your authenticated account.</p>
             <div className="dialog-actions">
               <button className="dialog-secondary-button" type="button" onClick={onClose}>Done</button>
+              {group.relationship === 'created' && group.status === 'upcoming' && (
+                <button
+                  className="dialog-secondary-button"
+                  type="button"
+                  onClick={() => onEdit(group)}
+                >
+                  Edit Group
+                </button>
+              )}
               {group.relationship === 'created' && group.status === 'upcoming' && (
                 <Link
                   className="dialog-manage-assignment"
                   to="/assignments"
                   state={{
                     group: {
+                      id: group.id,
                       name: group.name,
                       participants: group.participants,
                       minimumBudget: group.minimumBudget,
@@ -202,13 +213,23 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
                   Manage Assignments <Icon name="arrow" />
                 </Link>
               )}
+              {group.relationship === 'joined' && group.status === 'upcoming' && (
+                <Link
+                  className="dialog-manage-assignment"
+                  to="/assignment"
+                  state={{ groupId: group.id }}
+                  onClick={onClose}
+                >
+                  View My Assignment <Icon name="arrow" />
+                </Link>
+              )}
             </div>
           </>
         )}
 
         {action === 'participants' && (
           <>
-            <p className="dialog-group-description">Fictional names shown for this groups-list preview.</p>
+            <p className="dialog-group-description">Member names visible to this authenticated group member.</p>
             <ul className="dialog-participant-list">
               {group.participantNames.map((name, index) => (
                 <li key={`${group.id}-${name}`}>
@@ -218,7 +239,7 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
                 </li>
               ))}
             </ul>
-            <p className="dialog-demo-note">Participants are sample data; no real member list is available.</p>
+            <p className="dialog-demo-note">This member list is loaded from the backend.</p>
             <button className="dialog-primary-button" type="button" onClick={onClose}>Close List</button>
           </>
         )}
@@ -226,14 +247,66 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
         {action === 'leave' && (
           <>
             <p className="dialog-group-description">
-              Leaving groups is not connected yet. Continue only to dismiss this demo prompt; the sample group will remain unchanged.
+              Leave this group? Your membership will be removed from the backend.
             </p>
-            <div className="dialog-demo-note">No membership or group information will be changed.</div>
+            <div className="dialog-demo-note">The group itself will not be deleted.</div>
             <div className="dialog-actions">
               <button className="dialog-secondary-button" type="button" onClick={onClose}>Keep Group</button>
-              <button className="dialog-leave-confirm" type="button" onClick={onConfirmLeave}>Continue (demo only)</button>
+              <button className="dialog-leave-confirm" type="button" onClick={onConfirmLeave}>Leave Group</button>
             </div>
           </>
+        )}
+
+        {action === 'edit' && (
+          <form className="dialog-update-form" onSubmit={saveUpdate}>
+            <label htmlFor="edit-group-name">Group name</label>
+            <input
+              id="edit-group-name"
+              value={editDraft.name}
+              onChange={(event) => updateEditDraft('name', event.target.value)}
+              required
+            />
+            <label htmlFor="edit-group-description">Description</label>
+            <textarea
+              id="edit-group-description"
+              value={editDraft.description}
+              onChange={(event) => updateEditDraft('description', event.target.value)}
+            />
+            <div className="dialog-update-budget">
+              <label htmlFor="edit-group-minimum">Minimum budget</label>
+              <input
+                id="edit-group-minimum"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editDraft.minimum}
+                onChange={(event) => updateEditDraft('minimum', event.target.value)}
+                required
+              />
+              <label htmlFor="edit-group-maximum">Maximum budget</label>
+              <input
+                id="edit-group-maximum"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editDraft.maximum}
+                onChange={(event) => updateEditDraft('maximum', event.target.value)}
+                required
+              />
+            </div>
+            <label htmlFor="edit-group-date">Exchange date</label>
+            <input
+              id="edit-group-date"
+              type="date"
+              value={editDraft.exchangeDate}
+              onChange={(event) => updateEditDraft('exchangeDate', event.target.value)}
+              required
+            />
+            <div className="dialog-actions">
+              <button className="dialog-secondary-button" type="button" onClick={onClose}>Cancel</button>
+              <button className="dialog-primary-button" type="submit">Save Changes</button>
+            </div>
+          </form>
         )}
       </section>
     </div>
@@ -242,10 +315,38 @@ function GroupDialog({ dialog, onClose, onConfirmLeave }) {
 
 function MyGroupsPage() {
   const navigate = useNavigate()
+  const { apiRequest, user } = useAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeFilter, setActiveFilter] = useState('all')
   const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
+  const [groups, setGroups] = useState([])
+  const [nextCursor, setNextCursor] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const loadGroups = useCallback(async (cursor = null) => {
+    setLoading(true)
+    setError('')
+    try {
+      const query = cursor
+        ? `/groups?limit=20&cursor=${encodeURIComponent(cursor)}`
+        : '/groups?limit=20'
+      const response = await apiRequest(query)
+      const mapped = (response.items || []).map(mapGroupSummary)
+      setGroups((current) => cursor ? [...current, ...mapped] : mapped)
+      setNextCursor(response.nextCursor || null)
+    } catch (requestError) {
+      setError(requestError.message || 'Your groups could not be loaded.')
+    } finally {
+      setLoading(false)
+    }
+  }, [apiRequest])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadGroups(), 0)
+    return () => window.clearTimeout(timer)
+  }, [loadGroups])
 
   useEffect(() => {
     if (!sidebarOpen && !dialog) return undefined
@@ -261,7 +362,7 @@ function MyGroupsPage() {
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [sidebarOpen, dialog])
 
-  const visibleGroups = demoGroups.filter((group) => {
+  const visibleGroups = groups.filter((group) => {
     if (activeFilter === 'all') return true
     if (activeFilter === 'created' || activeFilter === 'joined') {
       return group.relationship === activeFilter
@@ -269,23 +370,63 @@ function MyGroupsPage() {
     return group.status === activeFilter
   })
 
-  async function copyInvitationCode(group) {
-    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-      setNotice(`Clipboard access is unavailable. Select the sample code ${group.invitationCode} to copy it manually.`)
+  async function handleAction(action, group) {
+    if (action === 'leave') {
+      setDialog({ action, group })
+      return
+    }
+    if (action === 'edit') {
+      setDialog({ action, group })
       return
     }
 
+    setLoading(true)
+    setError('')
     try {
-      await navigator.clipboard.writeText(group.invitationCode)
-      setNotice(`Sample invitation code ${group.invitationCode} copied.`)
-    } catch {
-      setNotice(`Could not access the clipboard. Select the sample code ${group.invitationCode} to copy it manually.`)
+      const details = await apiRequest(`/groups/${group.id}`)
+      setDialog({ action, group: mapGroupDetails(details) })
+    } catch (requestError) {
+      setError(requestError.message || 'Group details could not be loaded.')
+    } finally {
+      setLoading(false)
     }
   }
 
-  function confirmLeaveDemo() {
-    setDialog(null)
-    setNotice('Demo only: no group or membership has been changed.')
+  async function confirmLeave() {
+    const groupId = dialog?.group?.id
+    if (!groupId) return
+    setLoading(true)
+    try {
+      await apiRequest(`/groups/${groupId}/membership`, { method: 'DELETE' })
+      setGroups((current) => current.filter((group) => group.id !== groupId))
+      setDialog(null)
+      setNotice('Your membership has been removed.')
+    } catch (requestError) {
+      setError(requestError.message || 'The group could not be left.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function saveGroupUpdate(groupId, body) {
+    setLoading(true)
+    try {
+      const response = await apiRequest(`/groups/${groupId}`, {
+        method: 'PUT',
+        body,
+      })
+      const updated = mapGroupDetails(response.group)
+      updated.description = response.description || ''
+      setGroups((current) => current.map((group) => (
+        group.id === groupId ? updated : group
+      )))
+      setDialog(null)
+      setNotice(`${updated.name} has been updated.`)
+    } catch (requestError) {
+      setError(requestError.message || 'The group could not be updated.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   function handleSidebarSelect(item) {
@@ -328,8 +469,8 @@ function MyGroupsPage() {
           </div>
           <Link className="my-groups-profile-link" to="/dashboard">
             <span><Icon name="user" /></span>
-            <small>DEMO PROFILE</small>
-            Holiday Guest
+            <small>YOUR PROFILE</small>
+            {user?.name || user?.email || 'Holiday Guest'}
           </Link>
         </div>
 
@@ -347,8 +488,11 @@ function MyGroupsPage() {
 
           <div className="my-groups-demo-banner" role="note">
             <Icon name="sparkle" />
-            <p><strong>Sample groups preview</strong> The circles and actions below use fictional demo data and are not saved to an account.</p>
+            <p><strong>Live groups</strong> These circles and actions are loaded from your authenticated account.</p>
           </div>
+
+          {loading && <p className="my-groups-notice" role="status">Loading your groups…</p>}
+          {error && <p className="my-groups-notice" role="alert">{error}</p>}
 
           {notice && (
             <div className="my-groups-notice" role="status" aria-live="polite">
@@ -368,7 +512,7 @@ function MyGroupsPage() {
                 onClick={() => setActiveFilter(filter.id)}
               >
                 {filter.label}
-                <span>{demoGroups.filter((group) => {
+                <span>{groups.filter((group) => {
                   if (filter.id === 'all') return true
                   if (filter.id === 'created' || filter.id === 'joined') return group.relationship === filter.id
                   return group.status === filter.id
@@ -383,8 +527,7 @@ function MyGroupsPage() {
                 <GroupCard
                   group={group}
                   key={group.id}
-                  onAction={(action, selectedGroup) => setDialog({ action, group: selectedGroup })}
-                  onCopyCode={copyInvitationCode}
+                  onAction={handleAction}
                 />
               ))}
             </section>
@@ -410,17 +553,31 @@ function MyGroupsPage() {
             </section>
           )}
 
+          {nextCursor && (
+            <button
+              className="my-groups-create-button"
+              type="button"
+              onClick={() => loadGroups(nextCursor)}
+              disabled={loading}
+            >
+              Load More Groups
+            </button>
+          )}
+
           <footer className="my-groups-footer">
             <span>© Secret Santa, Sorted</span>
-            <span>All group information shown here is sample data.</span>
+            <span>Group information is loaded from the backend.</span>
           </footer>
         </div>
       </main>
 
       <GroupDialog
+        key={`${dialog?.action}-${dialog?.group?.id}`}
         dialog={dialog}
         onClose={() => setDialog(null)}
-        onConfirmLeave={confirmLeaveDemo}
+        onConfirmLeave={confirmLeave}
+        onEdit={(group) => setDialog({ action: 'edit', group })}
+        onSaveUpdate={saveGroupUpdate}
       />
     </div>
   )

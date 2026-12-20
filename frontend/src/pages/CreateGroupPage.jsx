@@ -5,11 +5,10 @@ import GroupField from '../components/groups/GroupField.jsx'
 import ParticipantsEditor from '../components/groups/ParticipantsEditor.jsx'
 import RestrictionsEditor from '../components/groups/RestrictionsEditor.jsx'
 import Icon from '../components/Icon.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import './CreateGroupPage.css'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const INVITATION_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const issuedInvitationCodes = new Set()
 
 function makeParticipant(id) {
   return { id, name: '', email: '' }
@@ -43,30 +42,8 @@ function formatCurrency(value) {
   }).format(Number(value))
 }
 
-function generateInvitationCode() {
-  if (!globalThis.crypto || typeof globalThis.crypto.getRandomValues !== 'function') {
-    throw new Error('Secure random code generation is not available in this browser.')
-  }
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const bytes = new Uint8Array(8)
-    globalThis.crypto.getRandomValues(bytes)
-    const token = Array.from(
-      bytes,
-      (byte) => INVITATION_ALPHABET[byte % INVITATION_ALPHABET.length],
-    ).join('')
-    const code = `SANTA-${token.slice(0, 4)}-${token.slice(4)}`
-
-    if (!issuedInvitationCodes.has(code)) {
-      issuedInvitationCodes.add(code)
-      return code
-    }
-  }
-
-  throw new Error('A unique temporary invitation code could not be generated.')
-}
-
 function CreateGroupPage() {
+  const { apiRequest } = useAuth()
   const [form, setForm] = useState({
     groupName: '',
     description: '',
@@ -86,6 +63,7 @@ function CreateGroupPage() {
   const [formMessage, setFormMessage] = useState('')
   const [createdGroup, setCreatedGroup] = useState(null)
   const [copyMessage, setCopyMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const nextParticipantId = useRef(4)
   const nextRestrictionId = useRef(1)
 
@@ -282,20 +260,12 @@ function CreateGroupPage() {
     return Object.keys(nextErrors).length === 0
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     setFormMessage('')
 
     if (!validateForm()) {
       setFormMessage('Please review the highlighted fields before creating your preview.')
-      return
-    }
-
-    let invitationCode
-    try {
-      invitationCode = generateInvitationCode()
-    } catch (error) {
-      setFormMessage(`${error.message} No group preview was created.`)
       return
     }
 
@@ -307,22 +277,48 @@ function CreateGroupPage() {
       { year: 'numeric', month: 'long', day: 'numeric' },
     )
 
-    setCreatedGroup({
-      name: form.groupName.trim(),
-      description: form.description.trim(),
-      minimumBudget: formatCurrency(form.minimumBudget),
-      maximumBudget: formatCurrency(form.maximumBudget),
-      displayDate,
-      invitationCode,
-      participants: participants.map((participant) => ({
-        name: participant.name.trim(),
-        email: participant.email.trim(),
-      })),
-      restrictions: restrictions.map((restriction) => ({
-        first: participantsById.get(restriction.first),
-        second: participantsById.get(restriction.second),
-      })),
-    })
+    setIsSubmitting(true)
+    try {
+      const idempotencyKey = globalThis.crypto?.randomUUID?.()
+        || `create-group-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      const response = await apiRequest('/groups', {
+        method: 'POST',
+        body: {
+          name: form.groupName.trim(),
+          description: form.description.trim(),
+          giftBudget: {
+            currency: 'USD',
+            minimum: Number(form.minimumBudget),
+            maximum: Number(form.maximumBudget),
+          },
+          exchangeDate: form.exchangeDate,
+        },
+        idempotencyKey,
+      })
+
+      setCreatedGroup({
+        id: response.group.groupId,
+        name: response.group.name,
+        description: form.description.trim(),
+        minimumBudget: formatCurrency(response.group.giftBudget.minimum),
+        maximumBudget: formatCurrency(response.group.giftBudget.maximum),
+        displayDate,
+        invitationCode: response.invitationCode,
+        participants: participants.map((participant) => ({
+          name: participant.name.trim(),
+          email: participant.email.trim(),
+        })),
+        restrictions: restrictions.map((restriction) => ({
+          first: participantsById.get(restriction.first),
+          second: participantsById.get(restriction.second),
+        })),
+      })
+      setFormMessage('')
+    } catch (error) {
+      setFormMessage(error.message || 'The group could not be created. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   async function copyInvitationCode() {
@@ -542,11 +538,11 @@ function CreateGroupPage() {
                     <Icon name="sparkle" /> {formMessage}
                   </p>
                 )}
-                <button className="create-group-submit" type="submit">
-                  <Icon name="gift" /> Create Group Preview <Icon className="submit-arrow" name="arrow" />
+                <button className="create-group-submit" type="submit" disabled={isSubmitting}>
+                  <Icon name="gift" /> {isSubmitting ? 'Creating group…' : 'Create Group'} <Icon className="submit-arrow" name="arrow" />
                 </button>
                 <p className="create-submit-note">
-                  This creates a preview only; no group or participant data is stored.
+                  The group and invitation are saved. Participant names and restrictions remain frontend-only.
                 </p>
               </form>
             </>
